@@ -167,6 +167,21 @@ function ColetaPulso({ onColetado }: { onColetado?: () => void }) {
 
   const rodando = st?.estado === 'rodando' || pedindo;
   const esperaAte = st?.proximoEm ? Date.parse(st.proximoEm) : 0;
+
+  // O RELÓGIO DO TETO ANDA SOZINHO. Conferido em produção às 18h19 de 01/12: o botão abriu escrito
+  // "3 MIN" e travado, certo — e ia FICAR assim depois de os três minutos passarem, porque `agora` só
+  // mudava quando havia leitura, e leitura só há enquanto a coleta roda. Botão que continua dizendo
+  // "espere" depois de a espera acabar é pior que botão sem rótulo: ensina que não funciona.
+  //
+  // Contagem local, sem pedir nada ao Pulso, e o intervalo se desliga quando o teto vence.
+  useEffect(() => {
+    if (!esperaAte || esperaAte <= Date.now()) return;
+    const t = setInterval(() => {
+      setAgora(Date.now());
+      if (Date.now() >= esperaAte) clearInterval(t);
+    }, 15000);
+    return () => clearInterval(t);
+  }, [esperaAte]);
   const faltamMin = esperaAte > agora ? Math.ceil((esperaAte - agora) / 60000) : 0;
   const travado = !rodando && faltamMin > 0;
 
