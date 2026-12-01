@@ -2,6 +2,37 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), simplificado.
 
+## 2026-12-01 — O painel passou a poder pedir coleta, a um motor
+
+**O botão "coletar" do Pulso, dentro da faixa "de quando é o dado".** O dono, em 27/11: *"clico em
+cada app para atualizar, não é nada automático"*. O Pulso respondeu primeiro, em 01/12, com a
+migration 113 deles — e, o que importa, com **o teto no servidor deles**: `pedir_coleta_pulso` aceita
+um pedido a cada 15 minutos. Por isso aqui dá para chamar direto do navegador, com a chave anon que
+já lê os espelhos; nenhum segredo do Pulso entra no digiai (R-042). O Limelight recusou a porta
+aberta com razão, porque lá a coleta bate na **mesma cota da publicação** — os dois desenhos estão
+certos para riscos diferentes, e é por isso que o modo é coluna em `ops.motor_coleta`, não `if` no
+código.
+
+**Não ficou junto da setinha do topo, de propósito.** A setinha relê o que o banco já tem:
+instantânea, sem cota. Pedir coleta leva 5 a 8 minutos. Num clique só, quem queria o barato pagaria o
+caro, e a casa aprenderia que a setinha às vezes demora oito minutos. O botão mora onde a faixa diz
+"há 2 dias", que é onde a pergunta nasce.
+
+Três coisas de propósito: lê o estado **antes de qualquer clique** (coleta pedida por outra pessoa
+está rodando do mesmo jeito); diz **quantos já leu por rede** enquanto roda; e **não diz "pronto"
+antes de o número trocar** — ao concluir, chama o recarregar da página. Rótulo novo sobre dado velho
+foi o que custou o dia 27/11.
+
+Conferido antes de escrever uma linha: `estado_coleta_pulso` responde 200 em 0,25 s com a chave de
+leitura do painel. A coleta em si não foi disparada por mim — o primeiro clique é do dono, e o agente
+do Pulso confere no banco deles.
+
+**O total de vida ao lado do ganho** (commit `190e770`). O dono viu `BP 578` e `CP 1.027` na tela
+enquanto o Pulso via `1.247` e `1.669` no banco deles. Os quatro estavam certos: os meus eram **ganho
+de 14 dias**, os deles **acervo de todos os tempos**. Faltava a tela dizer qual era qual, então agora
+diz as duas, lado a lado, com o rótulo — nos cartões dos motores e na tabela marca × rede. Peça que
+saiu da rede fica fora do acervo e **mantém o ganho** do período em que esteve no ar.
+
 ## 2026-11-27 — O Pulso parado em 1.116, e o Pulso que sumiu da soma sem avisar
 
 **Dois números iguais para duas perguntas diferentes.** Na aba Hoje, recorte 26/11 → 26/11, o bloco
