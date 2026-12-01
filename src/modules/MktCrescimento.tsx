@@ -4,7 +4,7 @@ import { supabase } from '../lib/supabase';
 import { hojeBrasilia, diaBrasilia } from '../lib/datas';
 import OsiDiasCard from '../components/OsiDiasCard';
 import MapaCobertura from '../components/MapaCobertura';
-import { espelhoMotores, espelhoMotoresEstado, type PolaPetitDia, type EstadoEspelho, type PulsoContaDia, type PulsoLeituraDia, type PulsoSegDia, type PulsoConta, type LimelightDia, type LimePubDia, type BlogDia, type EspelhoBlogs } from '../lib/espelhoMotores';
+import { espelhoMotores, espelhoMotoresEstado, type PolaPetitDia, type EstadoEspelho, type PulsoContaDia, type PulsoLeituraDia, type LimeLeituraDia, type PulsoSegDia, type PulsoConta, type LimelightDia, type LimePubDia, type BlogDia, type EspelhoBlogs } from '../lib/espelhoMotores';
 import { lerTudo, lerRpcTudo } from '../lib/paginar';
 import { chaveDaPeca, type LeituraDeDia } from '../lib/leituraPorPeca';
 
@@ -205,6 +205,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
   const [pola, setPola] = useState<{ linhas: PolaPetitDia[]; estado: EstadoEspelho; detalhe?: string } | null>(null);
   const [limeDias, setLimeDias] = useState<LimelightDia[]>([]);
   const [limePub, setLimePub] = useState<LimePubDia[]>([]);
+  const [limeLeituras, setLimeLeituras] = useState<LimeLeituraDia[]>([]);
   const [blogDias, setBlogDias] = useState<BlogDia[]>([]);
   const [blogsEsp, setBlogsEsp] = useState<EspelhoBlogs | null>(null);
   const [fila, setFila] = useState<Fila | null>(null);
@@ -380,8 +381,10 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
       setPulsoContasDias(pd); setPulsoLeituras(pld); setPulsoSeg(psg); setPulsoContas(pct);
     },
     async lime() {
-      const [ld, lp] = await Promise.all([espelhoMotores.limelightDias(), espelhoMotores.limelightPubDias()]);
-      setLimeDias(ld); setLimePub(lp);
+      const [ld, lp, ll] = await Promise.all([
+        espelhoMotores.limelightDias(), espelhoMotores.limelightPubDias(), espelhoMotores.limelightLeiturasDias(),
+      ]);
+      setLimeDias(ld); setLimePub(lp); setLimeLeituras(ll);
     },
     async blogs() {
       const [bd, be] = await Promise.all([espelhoMotores.blogsDias(), espelhoMotores.blogs()]);
@@ -833,7 +836,18 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
   // `limeTot` continua sendo o número do Limelight como ele é — o cartão próprio dele, na aba Vídeo
   // & motores, diz "views/dia de publicação" e está certo em qualquer régua. Quem não pode somar é a
   // VISÃO, onde a parcela entraria ao lado de parcelas de outra pergunta.
-  const limeSoPublicacao = filtros.data === 'leitura';
+  // O LIMELIGHT VOLTOU PARA A SOMA DA RÉGUA DE LEITURA (01/12/2026, a irmã entrou às 14h18).
+  //
+  // Só `origem = 'app'`, a esteira. `canal_v1` é o acervo de 2025 importado e `mkt` é importado
+  // também: somar as três infla a série — medido na view inteira hoje, app 2.194 · canal_v1 1.608 ·
+  // mkt 13, e no dia da importação o acervo entra com a vida toda (103 peças, 17.836 views em 20/07,
+  // a mais velha de 2023). Ver o comentário de `LimeLeituraDia` em lib/espelhoMotores.ts.
+  const limeGanhoF = useMemo(
+    () => limeLeituras.filter((d) => d.origem === 'app' && noRecorte(d.dia) && (!fRede || d.plataforma === fRede)),
+    [limeLeituras, corteDia, fimDia, fRede]); // eslint-disable-line react-hooks/exhaustive-deps
+  const limeGanho = useMemo(() => limeGanhoF.reduce((a, d) => a + (d.views || 0), 0), [limeGanhoF]);
+  const limeSemAnterior = useMemo(() => limeGanhoF.reduce((a, d) => a + (d.posts_sem_leitura_anterior || 0), 0), [limeGanhoF]);
+  const limeSoPublicacao = filtros.data === 'leitura' && limeLeituras.length === 0;
   const limeTot = useMemo(() => ({
     views: limePubF.reduce((a, d) => a + (d.views || 0), 0),
     pubs: limePubF.reduce((a, d) => a + (d.publicacoes || 0), 0),
@@ -894,14 +908,21 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
   const soMotor = fOrigem === 'pulso';
 
   // Visão: agregados do ecossistema no recorte
-  const viewsRecorte = (mostrarPulso ? pulsoTot.views : 0) + (mostrarLime && !limeSoPublicacao ? limeTot.views : 0);
+  const viewsRecorte = (mostrarPulso ? pulsoTot.views : 0)
+    + (mostrarLime && limeSoPublicacao ? 0
+       : mostrarLime ? (filtros.data === 'leitura' ? limeGanho : limeTot.views) : 0);
   const pubsRecorte = (mostrarPulso ? pulsoTot.pubs : 0) + (mostrarLime ? limeTot.pubs : 0);
   const engRecorte = (mostrarPulso ? pulsoTot.eng : 0) + (mostrarLime ? limePubF.reduce((a, d) => a + (d.likes || 0) + (d.comentarios || 0) + (d.shares || 0), 0) : 0);
   const sharePlats = useMemo(() => {
     const m = new Map<string, number>();
-    for (const r of [...(mostrarPulso ? pulsoPlats : []), ...(mostrarLime && !limeSoPublicacao ? limePlats : [])]) m.set(r.plat, (m.get(r.plat) ?? 0) + r.views);
+    const limeParaBarra = !mostrarLime || limeSoPublicacao ? []
+      : filtros.data === 'leitura' ? porPlataforma(limeGanhoF.map((d) => ({
+          plataforma: d.plataforma, publicacoes: 0, views: d.views ?? 0,
+          likes: d.likes ?? 0, comentarios: d.comentarios ?? 0, shares: d.shares ?? 0 })))
+      : limePlats;
+    for (const r of [...(mostrarPulso ? pulsoPlats : []), ...limeParaBarra]) m.set(r.plat, (m.get(r.plat) ?? 0) + r.views);
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
-  }, [pulsoPlats, limePlats, mostrarPulso, mostrarLime, limeSoPublicacao]);
+  }, [pulsoPlats, limePlats, limeGanhoF, mostrarPulso, mostrarLime, limeSoPublicacao, filtros.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const shareTot = Math.max(1, sharePlats.reduce((a, [, v]) => a + v, 0));
   const PLAT_COR: Record<string, string> = {
     facebook: '#3987e5', youtube: '#d95926', tiktok: '#199e70', kwai: '#c98500', instagram: '#d55181', linkedin: '#9085e9', x: 'var(--color-muted)',
@@ -1081,7 +1102,9 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                             ? <><span className="text-error">Pulso não medido</span> (não consegui ler o espelho de leitura{pulsoLeituras?.detalhe ? `: ${pulsoLeituras.detalhe}` : ''}) · </>
                             : mostrarPulso && pulsoTot.views > 0 && <>Pulso {nf(pulsoTot.views)} · </>}
                           {mostrarLime && limeSoPublicacao
-                            ? <><span className="text-error">Limelight fora</span> (o espelho dele só responde por publicação) · </>
+                            ? <><span className="text-error">Limelight fora</span> (não consegui ler o espelho de leitura dele) · </>
+                            : mostrarLime && porLeitura
+                            ? limeGanho > 0 && <>Limelight {nf(limeGanho)}{limeSemAnterior > 0 ? ` (${nf(limeSemAnterior)} peças de 1ª leitura, ganho desconhecido, fora daqui)` : ''} · </>
                             : mostrarLime && limeTot.views > 0 && <>Limelight {nf(limeTot.views)} · </>}
                           {pecasErro
                             ? <><span className="text-error">contas da casa não medido</span> (não consegui ler as peças: {pecasErro}) · </>
@@ -1338,7 +1361,10 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                 )) : <MotorVazio titulo="Pulso · canais faceless" motivo={fOrigem ? `o recorte é ${rotuloOrigem(fOrigem)}` : 'o filtro de marca exclui os canais do Pulso'} />}
                 {mostrarLime ? (
                   <MotorCard titulo="Limelight · fábrica Mello" cor={COR_OK}
-                    headline={`${nf(limeTot.views)} views`} sub={`acervo das ${limeTot.pubs} peças publicadas no período — não é o ganho da janela · ${nf(limeSegAtual)} seguidores no censo próprio`}
+                    headline={filtros.data === 'leitura' && !limeSoPublicacao ? `${nf(limeGanho)} views` : `${nf(limeTot.views)} views`}
+                    sub={filtros.data === 'leitura' && !limeSoPublicacao
+                      ? `GANHAS na janela, só a esteira (origem app) · acervo das ${limeTot.pubs} peças publicadas no período: ${nf(limeTot.views)} · ${nf(limeSegAtual)} seguidores no censo próprio`
+                      : `acervo das ${limeTot.pubs} peças publicadas no período — não é o ganho da janela · ${nf(limeSegAtual)} seguidores no censo próprio`}
                     serie={serieDe(limePubF.map((d) => ({ dia: d.dia, v: d.views || 0 })))} rotuloSerie="views/dia de publicação"
                     plats={limePlats}
                     sacada={limePlats.length >= 2 && limePlats[0].pubs >= 2 ? (() => { const top = [...limePlats].sort((a, b) => b.vpp - a.vpp)[0]; return `melhor eficiência: ${platName(top.plat)} (${nf(Math.round(top.vpp))} views/pub)`; })() : undefined} />

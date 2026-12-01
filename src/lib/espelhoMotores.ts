@@ -258,6 +258,33 @@ export interface PulsoContaDia {
 // `posts_com_movimento` é o que torna o número lido: 1.067 posts lidos em 26/11 e só 62 com
 // movimento. Sem ele, "1.824 views" parece vir de mil peças. Kwai fica de fora (só print manual).
 // Conferido por mim como anon em 27/11, contra os números que o Pulso declarou: batem exatos.
+// A IRMÃ DE LEITURA DO LIMELIGHT (01/12/2026). Até hoje o Limelight só sabia responder "por
+// publicação" — o acumulado ATUAL das peças publicadas no dia — e por isso ficava FORA da soma da
+// régua de leitura, escrito na tela. Agora responde as duas.
+//
+// A COLUNA `origem` NÃO É ENFEITE: ela separa `app` (a esteira), `canal_v1` (acervo de 2025
+// importado) e `mkt`. **Somar as três infla a série**: medido por eles em 27/11, 26.760 views da
+// marca contra 7.268 da esteira; medido por mim hoje na view inteira, app 2.194 · canal_v1 1.608 ·
+// mkt 13. O acervo entra com a vida toda no dia em que foi importado — em 20/07 são 103 peças de
+// primeira leitura somando 17.836 views, a mais velha publicada em 23/11/2023, com até 970 dias
+// entre publicar e ler. Contar isso como ganho do dia faria o melhor dia da história do motor.
+// Por isso a tela soma **só `app`**, e `dias_desde_publicacao_na_1a_leitura` existe para decidir
+// pelo dado quando a origem não bastar.
+export interface LimeLeituraDia {
+  dia: string; marca: string; conta: string; plataforma: string; tipo: string; origem: string;
+  posts_lidos: number; posts_com_movimento: number;
+  views: number | null; likes: number | null; comentarios: number | null; shares: number | null;
+  /** Peças cuja PRIMEIRA leitura foi neste dia: o ganho delas é desconhecido, não zero (R2). */
+  posts_sem_leitura_anterior: number;
+  views_primeira_leitura: number | null;
+  /** Defasagem entre publicar e a 1ª leitura. `min` e `max` iguais = linha homogênea e dá para
+   *  reconstruir a data de publicação; diferentes = linha mista, e aí não se reconstrói nada. */
+  dias_desde_publicacao_na_1a_leitura: number | null;
+  dias_desde_publicacao_na_1a_leitura_min: number | null;
+  /** Quantos dias aquela leitura cobriu, para a tela dizer quando houve buraco (R3). */
+  dias_lacuna_max: number | null;
+}
+
 export interface PulsoLeituraDia {
   dia: string; marca: string; conta: string; plataforma: string; tipo: 'curto' | 'corte' | 'longo';
   posts_lidos: number; posts_com_movimento: number;
@@ -299,6 +326,7 @@ export const espelhoMotoresEstado = {
   pulsoSeguidoresDias: () => lerLinhasEstado<PulsoSegDia>(PULSO_URL, PULSO_ANON, 'v_seguidores_pulso_dias', 'dia.asc,conta.asc,rede.asc'),
   pulsoContas: () => lerLinhasEstado<PulsoConta>(PULSO_URL, PULSO_ANON, 'v_contas_pulso', 'marca.asc,conta.asc,rede.asc'),
   limelightPubDias: () => lerLinhasEstado<LimePubDia>(LIMELIGHT_URL, LIMELIGHT_ANON, 'v_espelho_limelight_pub_dias', 'dia.asc,plataforma.asc'),
+  limelightLeiturasDias: () => lerLinhasEstado<LimeLeituraDia>(LIMELIGHT_URL, LIMELIGHT_ANON, 'v_espelho_limelight_leituras_dias', 'dia.asc,conta.asc,plataforma.asc,tipo.asc'),
   blogsDias: () => lerLinhasEstado<BlogDia>(BLOGS_URL, BLOGS_ANON, 'v_espelho_blogs_dias', 'dia.asc,blog_slug.asc'),
   polaDias: () => lerLinhasEstado<PolaDia>(POLA_URL, POLA_ANON, 'v_pola_redes_metricas_dia', 'dia.asc,rede.asc'),
   polaPetitDias: () => lerLinhasEstado<PolaPetitDia>(POLA_URL, POLA_ANON, 'v_espelho_polapetit_dias', 'dia.asc,plataforma.asc'),
@@ -315,6 +343,7 @@ export const espelhoMotores = {
   pulsoContas: () => lerLinhas<PulsoConta>(PULSO_URL, PULSO_ANON, 'v_contas_pulso', 'marca.asc,conta.asc,rede.asc'),
   limelightDias: () => lerLinhas<LimelightDia>(LIMELIGHT_URL, LIMELIGHT_ANON, 'v_espelho_limelight_dias', 'dia.asc,plataforma.asc'),
   limelightPubDias: () => lerLinhas<LimePubDia>(LIMELIGHT_URL, LIMELIGHT_ANON, 'v_espelho_limelight_pub_dias', 'dia.asc,plataforma.asc'),
+  limelightLeiturasDias: () => lerLinhas<LimeLeituraDia>(LIMELIGHT_URL, LIMELIGHT_ANON, 'v_espelho_limelight_leituras_dias', 'dia.asc,conta.asc,plataforma.asc,tipo.asc'),
   blogsDias: () => lerLinhas<BlogDia>(BLOGS_URL, BLOGS_ANON, 'v_espelho_blogs_dias', 'dia.asc,blog_slug.asc'),
   polaPetitDias: () => lerLinhasEstado<PolaPetitDia>(POLA_URL, POLA_ANON, 'v_espelho_polapetit_dias', 'dia.asc,plataforma.asc'),
 };
