@@ -114,7 +114,19 @@ order by ganho desc;`;
 
 const linhas = await sql(q);
 const n = (v) => Number(v ?? 0).toLocaleString("pt-BR");
-console.log(`\nGANHO POR MARCA · janela ${de} → ${ate}  (medido em ${new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} BRT)\n`);
+// O CABEÇALHO DIZ QUANTOS DIAS A JANELA TEM — e também o corte, quando há (01/12/2026).
+//
+// Eu rodei `2026-11-01 2026-12-01` e chamei o resultado de "novembro" em três mensagens e no estado
+// do dia. São **31 dias**, e os 1.614 views do dia 01/12 entraram num número que eu apresentei como
+// do mês passado. Quem pegou foi o Limelight, **pela contagem de linhas** — no recorte deles o ganho
+// daquele dia era zero, então o rótulo errado ficou invisível na manchete e só apareceu na contagem.
+// Com a duração escrita, "31 dias" ao lado da palavra "novembro" salta aos olhos de quem roda.
+//
+// O `corte` também não aparecia, embora eu já o usasse: quem lesse a saída do "antes" não tinha como
+// saber que era o "antes". Rótulo que não diz a pergunta é a R8 da régua, e eu a quebrei duas vezes
+// no mesmo arquivo.
+const diasDaJanela = Math.round((Date.parse(ate) - Date.parse(de)) / 864e5) + 1;
+console.log(`\nGANHO POR MARCA · janela ${de} → ${ate} (${diasDaJanela} dias)${corte ? ` · COM O QUE SE SABIA ATÉ ${corte}` : ""}  (medido em ${new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} BRT)\n`);
 console.log("marca".padEnd(14), "ganho".padStart(10), "acervo".padStart(10), "peças".padStart(7), "c/ant".padStart(6), "nasceu".padStart(7), "parcial".padStart(8), "desconh.".padStart(9), "saiu".padStart(6));
 let tg = 0, ta = 0;
 for (const l of linhas) {
