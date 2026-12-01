@@ -553,7 +553,7 @@ export default function MarketingEspelho({ abaInicial = 'hoje' }: { abaInicial?:
 
         {/* DE QUANDO É O DADO. Fica acima de tudo e em todas as abas, porque vale para todas: a
             coleta dos motores é manual e número velho tem a mesma cara do novo (dono, 27/11). */}
-        <FrescorDosMotores recarga={recarga} />
+        <FrescorDosMotores recarga={recarga} onColetado={load} />
 
         {/* HOJE — "o que está acontecendo, e sai hoje?". O tamanho do alcance no recorte vem do
             Radar; a agenda e a pontualidade do dia, do motor do MKT. */}

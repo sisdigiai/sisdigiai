@@ -387,3 +387,77 @@ export async function resumoPola(): Promise<{
     frase: `${dias} dia(s) medidos em ${redes.join(', ')}${seguidores != null ? ` · ${seguidores.toLocaleString('pt-BR')} seguidores` : ''}`,
   };
 }
+
+// ---------------------------------------------------------------------------------------------
+// PEDIR COLETA AO PULSO (01/12/2026). O primeiro motor a abrir um endereço para o botão da casa.
+//
+// De onde vem: o dono, 27/11/2026 — *"clico em cada app para atualizar, não é nada automático... se
+// temos uma central de comando, não seria interessante ter um só comando para atualizar tudo?"*. O
+// Pulso respondeu primeiro, com a migration 113 deles, e mandou o endereço em 01/12.
+//
+// POR QUE AQUI DÁ PARA CHAMAR DIRETO DO NAVEGADOR, sendo que para o Limelight escrevi uma função
+// assinada: porque o teto está no SERVIDOR DELES. `pedir_coleta_pulso` só GRAVA um pedido, e só se o
+// último tiver mais de 15 minutos — então porta aberta não vira porta de esgotar cota. A chave é a
+// anon do Pulso, que o painel já usa para ler os espelhos: pública por desenho, nenhum segredo do
+// Pulso entra no digiai (R-042). O Limelight recusou a porta aberta com razão, porque lá a coleta
+// bate na mesma cota da PUBLICAÇÃO e não havia teto no servidor; são decisões diferentes porque os
+// riscos são diferentes, e por isso o desenho da `ops.motor_coleta` guarda o MODO em coluna.
+//
+// O QUE ESTA FUNÇÃO NUNCA FAZ: não manda parâmetro, não diz quem clicou, não lê dado do Pulso além do
+// estado da própria coleta.
+// Forma única em vez de união discriminada: `ok` já é a pergunta, e quem lê o motivo só olha quando
+// `ok` é falso. União aqui obrigava a estreitar o tipo em cada ponto de uso sem ganhar nada.
+export type PedidoColeta = { ok: boolean; novo: boolean; proximoEm: string | null; motivo?: string };
+
+export type EstadoColeta = {
+  estado: 'rodando' | 'concluido' | 'nunca';
+  redes: Record<string, { ok?: boolean; lidos?: number; rodadas?: number }>;
+  pedidoEm: string | null;
+  concluidoEm: string | null;
+  proximoEm: string | null;
+};
+
+async function rpcPulso(fn: string, timeout = 15000): Promise<unknown> {
+  if (!PULSO_URL || !PULSO_ANON) throw new Error('variável de ambiente do Pulso ausente');
+  const r = await fetch(`${PULSO_URL}/rest/v1/rpc/${fn}`, {
+    method: 'POST',
+    headers: { apikey: PULSO_ANON, Authorization: `Bearer ${PULSO_ANON}`, 'Content-Type': 'application/json' },
+    body: '{}',
+    signal: AbortSignal.timeout(timeout),
+  });
+  const texto = await r.text();
+  if (!r.ok) throw new Error(`HTTP ${r.status}${texto ? `: ${texto.slice(0, 160)}` : ''}`);
+  try { return JSON.parse(texto); } catch { return texto; }
+}
+
+/** Pede a coleta. Falha diz POR QUÊ — botão que falha calado é o que fez a tela mentir a semana toda. */
+export async function pedirColetaPulso(): Promise<PedidoColeta> {
+  try {
+    const c = await rpcPulso('pedir_coleta_pulso') as Record<string, unknown> | null;
+    return {
+      ok: true,
+      novo: (c?.novo ?? true) !== false,
+      proximoEm: (c?.proximo_pedido_em as string | undefined) ?? null,
+    };
+  } catch (e) {
+    return { ok: false, novo: false, proximoEm: null, motivo: String((e as Error).message) };
+  }
+}
+
+/** Como vai a coleta. Lido na abertura também: rodada que OUTRA pessoa pediu precisa aparecer. */
+export async function estadoColetaPulso(): Promise<EstadoColeta | null> {
+  try {
+    const c = await rpcPulso('estado_coleta_pulso', 10000) as Record<string, unknown> | null;
+    if (!c || typeof c !== 'object') return null;
+    return {
+      estado: (c.estado as EstadoColeta['estado']) ?? 'nunca',
+      redes: (c.redes as EstadoColeta['redes']) ?? {},
+      pedidoEm: (c.pedido_em as string | undefined) ?? null,
+      concluidoEm: (c.concluido_em as string | undefined) ?? null,
+      proximoEm: (c.proximo_pedido_em as string | undefined) ?? null,
+    };
+  } catch (e) {
+    console.error('[coleta] estado do Pulso inacessivel', e);
+    return null;
+  }
+}

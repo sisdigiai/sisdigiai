@@ -1,6 +1,9 @@
-import { useEffect, useState } from 'react';
-import { Radio } from 'lucide-react';
-import { espelhoMotoresEstado, type EstadoEspelho } from '../../lib/espelhoMotores';
+import { useEffect, useRef, useState } from 'react';
+import { Radio, RefreshCw } from 'lucide-react';
+import {
+  espelhoMotoresEstado, pedirColetaPulso, estadoColetaPulso,
+  type EstadoEspelho, type EstadoColeta,
+} from '../../lib/espelhoMotores';
 import { hojeBrasilia } from '../../lib/datas';
 
 // FRESCOR DOS MOTORES — de quando é o número que a tela está mostrando.
@@ -17,9 +20,20 @@ import { hojeBrasilia } from '../../lib/datas';
 // RODOU; o dia mais novo do espelho diz até quando ele TROUXE dado. Rodada que roda e não traz nada
 // marcaria o campo e deixaria a tela verde — que é o oposto do que esta faixa serve para evitar.
 //
-// A faixa não dispara coleta: pedido de coleta mora em cada motor, e a chave que o painel tem é a
-// pública de leitura (R-042 — segredo só no app que o usa). O botão único pedido pelo dono depende de
-// cada motor expor um endereço próprio para isso; pedido mandado aos quatro em 27/11.
+// A FAIXA PASSOU A PODER PEDIR COLETA — a um motor, o Pulso (01/12/2026). Pedido mandado aos quatro
+// em 27/11; o Pulso respondeu primeiro, com um endereço e, o que importa, com O TETO NO SERVIDOR
+// DELES: `pedir_coleta_pulso` aceita um pedido a cada 15 minutos. A chave continua sendo a pública de
+// leitura, nenhum segredo de motor entra aqui (R-042).
+//
+// O BOTÃO MORA AQUI, E NÃO NA SETINHA DA PÁGINA, de propósito. A setinha relê o que o banco já tem —
+// é instantânea e nunca falha por cota. Pedir coleta é outra coisa: leva de 5 a 8 minutos, bate em
+// Graph, TikTok e YouTube, e tem teto. Juntar as duas num clique só faria a pessoa pagar o caro
+// quando queria o barato, e, pior, ensinaria que a setinha às vezes demora 8 minutos. Então ficam
+// lado a lado: a setinha relê, este botão vai buscar — e ele fica exatamente onde a tela diz que o
+// dado está velho, que é onde a pergunta nasce.
+//
+// Os outros três ainda não têm endereço: Limelight espera o portão no canal deles (lá a coleta bate
+// na MESMA cota da publicação, e porta aberta derrubaria a publicação), Polá e Blogs nem isso.
 
 // FONTE DE COLETA E FONTE DE EVENTO NÃO SE LEEM IGUAL (27/11/2026, arbitragem do Geral com o estado
 // dos Blogs). Num motor que COLETA, dia sem linha é robô que não rodou — e a faixa está certa em
@@ -40,7 +54,9 @@ const diasEntre = (a: string, b: string) =>
  *  tem hoje. Blog publica e mede devagar; rede social muda todo dia. */
 const TOLERANCIA: Record<string, number> = { Pulso: 1, Limelight: 1, 'Polá Petit': 2, Blogs: 2 };
 
-export default function FrescorDosMotores({ recarga = 0 }: { recarga?: number }) {
+export default function FrescorDosMotores(
+  { recarga = 0, onColetado }: { recarga?: number; onColetado?: () => void },
+) {
   const [motores, setMotores] = useState<Motor[] | null>(null);
 
   useEffect(() => {
@@ -87,6 +103,7 @@ export default function FrescorDosMotores({ recarga = 0 }: { recarga?: number })
                 : atraso === 0 ? 'hoje'
                 : atraso === 1 ? 'ontem'
                 : <span className="text-warning">há {atraso} dias ({dm})</span>}
+              {m.nome === 'Pulso' && <ColetaPulso onColetado={onColetado} />}
             </span>
           );
         })}
@@ -95,12 +112,103 @@ export default function FrescorDosMotores({ recarga = 0 }: { recarga?: number })
         a data é o dia mais novo que cada espelho tem, não a hora em que o robô rodou — rodada que roda e
         não traz nada deixaria a luz verde. Nos <b>Blogs</b> a leitura chega por evento, de quem abre a
         página: dia sem linha é dia sem leitor, não medidor parado, e por isso ali não acende aviso —
-        falta um sinal de medidor vivo, pedido a eles em 27/11. Quanto da coleta dos motores é agendada
-        e quanto depende de alguém clicar, cada motor vai escrever; o painel só lê. Pedido de um comando
-        único mandado aos quatro em 27/11. <b>Cadência declarada pelos motores:</b> Pulso às 3h, 6h45 e
-        16h30; Limelight às 10h, uma vez ao dia — entre uma rodada e a outra o número dele não se move,
-        então "hoje" à tarde quer dizer "o que havia de manhã". Passe o mouse em cada um para ver.
+        falta um sinal de medidor vivo, pedido a eles em 27/11. <b>Cadência declarada pelos motores:</b>
+        Pulso às 3h, 6h45 e 16h30; Limelight às 10h, uma vez ao dia — entre uma rodada e a outra o
+        número dele não se move, então "hoje" à tarde quer dizer "o que havia de manhã". Passe o mouse
+        em cada um para ver. O botão <b>coletar</b> do Pulso vai buscar agora (5 a 8 min, um pedido a
+        cada 15 min pelo teto do servidor deles) e a página relê sozinha ao terminar; a setinha do topo
+        só relê o que o banco já tem. Os outros três ainda não têm esse botão — depende de cada motor
+        abrir o endereço, pedido aos quatro em 27/11.
       </div>
     </section>
+  );
+}
+
+/**
+ * PEDIR AO PULSO QUE COLETE AGORA. Endereço dado pelo agente do Pulso em 01/12/2026 (migration 113
+ * deles), e o teto de 15 minutos é do servidor deles — não é `if` escondido nesta tela.
+ *
+ * TRÊS COISAS QUE ESTE BOTÃO FAZ DE PROPÓSITO:
+ *
+ * 1. LÊ O ESTADO AO ABRIR, antes de qualquer clique. Coleta pedida por outra pessoa — ou pelo próprio
+ *    app do Pulso — está rodando do mesmo jeito, e botão que não sabe disso convida ao clique inútil.
+ * 2. DIZ QUANTO JÁ LEU, por rede, enquanto roda. São 5 a 8 minutos: barra que só gira faz a pessoa
+ *    achar que travou e recarregar a página no meio.
+ * 3. NÃO DIZ "PRONTO" ANTES DE A TELA TROCAR. Quando o estado vira `concluido`, a view de leituras do
+ *    Pulso já saiu recalculada do lado deles — então o passo seguinte é RELER a página inteira
+ *    (`onColetado`), e só aí o número muda. Dizer "coleta concluída" com a tela ainda mostrando o
+ *    número velho é a mesma doença que custou o dia 27/11: rótulo novo sobre dado antigo.
+ *
+ * Falha fala. Teto fala. Nada aqui acende verde por não ter conseguido perguntar.
+ */
+function ColetaPulso({ onColetado }: { onColetado?: () => void }) {
+  const [st, setSt] = useState<EstadoColeta | null>(null);
+  const [pedindo, setPedindo] = useState(false);
+  const [erro, setErro] = useState<string | null>(null);
+  const [agora, setAgora] = useState(() => Date.now());
+  const rodavaAntes = useRef(false);
+
+  // Uma leitura na abertura e, enquanto houver coleta em curso, uma a cada 25 s. Fora disso o
+  // componente não pergunta nada: relógio que bate sozinho num painel aberto o dia todo custa.
+  useEffect(() => {
+    let vivo = true;
+    const ler = async () => {
+      const e = await estadoColetaPulso();
+      if (!vivo) return;
+      setSt(e);
+      setAgora(Date.now());
+      if (rodavaAntes.current && e?.estado === 'concluido') { rodavaAntes.current = false; onColetado?.(); }
+      if (e?.estado === 'rodando') rodavaAntes.current = true;
+    };
+    ler();
+    const t = setInterval(() => { if (rodavaAntes.current) ler(); }, 25000);
+    return () => { vivo = false; clearInterval(t); };
+  }, []); // eslint-disable-line react-hooks/exhaustive-deps
+
+  const rodando = st?.estado === 'rodando' || pedindo;
+  const esperaAte = st?.proximoEm ? Date.parse(st.proximoEm) : 0;
+  const faltamMin = esperaAte > agora ? Math.ceil((esperaAte - agora) / 60000) : 0;
+  const travado = !rodando && faltamMin > 0;
+
+  const pedir = async () => {
+    setPedindo(true); setErro(null);
+    const r = await pedirColetaPulso();
+    if (!r.ok) { setErro(r.motivo ?? 'sem motivo'); setPedindo(false); return; }
+    rodavaAntes.current = true;
+    const e = await estadoColetaPulso();
+    setSt(e); setAgora(Date.now()); setPedindo(false);
+    // `novo: false` não é erro: é o Pulso dizendo que já havia uma rodada em curso, e o certo é
+    // acompanhar aquela em vez de fingir que esta começou.
+    if (!r.novo && e?.estado !== 'rodando') setErro('já havia um pedido em curso');
+  };
+
+  const lidos = st?.redes
+    ? Object.values(st.redes).reduce((a, r) => a + Number(r?.lidos ?? 0), 0)
+    : 0;
+
+  return (
+    <>
+      <button
+        onClick={pedir}
+        disabled={rodando || travado}
+        title={
+          rodando ? 'coletando agora — leva de 5 a 8 minutos; a tela relê sozinha quando terminar'
+          : travado ? `o Pulso aceita um pedido a cada 15 minutos (teto do servidor deles) — faltam ${faltamMin} min`
+          : 'pede ao Pulso que colete as 4 redes, os longos e os cortes agora (5 a 8 min)'
+        }
+        className="ml-1.5 align-[1px] inline-flex items-center gap-1 px-1.5 py-[1px] border border-outline/25 font-mono text-[9px] uppercase tracking-widest text-muted hover:text-on-surface hover:bg-surface-highest disabled:opacity-45 disabled:hover:bg-transparent transition-colors"
+      >
+        <RefreshCw size={9} className={rodando ? 'animate-spin' : undefined} />
+        {rodando ? 'coletando' : travado ? `${faltamMin} min` : 'coletar'}
+      </button>
+      {rodando && lidos > 0 && (
+        <span className="ml-1 font-mono text-[9px] text-muted" title={
+          Object.entries(st?.redes ?? {}).map(([r, v]) => `${r}: ${v?.lidos ?? 0}`).join(' · ')
+        }>
+          {lidos.toLocaleString('pt-BR')} lidos
+        </span>
+      )}
+      {erro && <span className="ml-1 text-[10px] text-error" title={erro}>não consegui pedir</span>}
+    </>
   );
 }
