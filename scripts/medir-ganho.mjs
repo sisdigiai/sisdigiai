@@ -75,7 +75,8 @@ quantas as (
    group by 1,2,3,4
 ),
 pub as (
-  select origem, coalesce(conta,'') as conta, rede, peca_ref, dia_publicacao, publicacao_estimada, apagada
+  select origem, coalesce(conta,'') as conta, rede, peca_ref, dia_publicacao, publicacao_estimada, apagada,
+         saiu_da_rede_em
     from public.v_mkt_peca_consolidada
 )
 select d.marca,
@@ -94,7 +95,13 @@ select d.marca,
          when p.dia_publicacao >= j.de and p.publicacao_estimada is false then d.views
          when q.n >= 2 and pr.data <> d.data then d.views - pr.views
          else 0 end), 0)                                                as ganho,
-  coalesce(sum(d.views), 0)                                             as acervo
+  -- PEÇA QUE SAIU DA REDE CONTA NO GANHO E NÃO CONTA NO ACERVO (01/12/2026, coluna nova do MKT).
+  -- São duas perguntas diferentes e por isso a resposta é diferente: o story que expirou em 12/11
+  -- RENDEU as views dele dentro de novembro — tirá-las faria o mês encolher depois de acabado, que é
+  -- o que a R1 da régua proíbe —, mas ele não está mais no catálogo, então não é acervo de hoje.
+  -- Foi assim que o número de novembro caiu 9% e voltou, em meia hora, hoje.
+  coalesce(sum(d.views) filter (where p.saiu_da_rede_em is null), 0)    as acervo,
+  count(*) filter (where p.saiu_da_rede_em is not null)                 as saiu_da_rede
 from dentro d
   cross join janela j
   left join antes    a using (origem, conta, rede, peca_ref)
@@ -108,13 +115,13 @@ order by ganho desc;`;
 const linhas = await sql(q);
 const n = (v) => Number(v ?? 0).toLocaleString("pt-BR");
 console.log(`\nGANHO POR MARCA · janela ${de} → ${ate}  (medido em ${new Date(Date.now() - 3 * 3600e3).toISOString().slice(0, 16).replace("T", " ")} BRT)\n`);
-console.log("marca".padEnd(14), "ganho".padStart(10), "acervo".padStart(10), "peças".padStart(7), "c/ant".padStart(6), "nasceu".padStart(7), "parcial".padStart(8), "desconh.".padStart(9));
+console.log("marca".padEnd(14), "ganho".padStart(10), "acervo".padStart(10), "peças".padStart(7), "c/ant".padStart(6), "nasceu".padStart(7), "parcial".padStart(8), "desconh.".padStart(9), "saiu".padStart(6));
 let tg = 0, ta = 0;
 for (const l of linhas) {
   tg += Number(l.ganho); ta += Number(l.acervo);
   console.log(String(l.marca ?? "?").padEnd(14), n(l.ganho).padStart(10), n(l.acervo).padStart(10),
     n(l.pecas_lidas).padStart(7), n(l.com_leitura_anterior).padStart(6), n(l.nasceu_na_janela).padStart(7),
-    n(l.parcial).padStart(8), n(l.desconhecidas).padStart(9));
+    n(l.parcial).padStart(8), n(l.desconhecidas).padStart(9), n(l.saiu_da_rede).padStart(6));
 }
 console.log("TOTAL".padEnd(14), n(tg).padStart(10), n(ta).padStart(10));
 console.log("\nganho = o que entrou na janela · acervo = o que essas peças já juntaram na vida (não é do período)");

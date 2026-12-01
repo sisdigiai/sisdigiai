@@ -49,6 +49,12 @@ type Peca = {
   peca_ref: string; leituras: number; primeira_leitura: string; ultima_leitura: string;
   views: number | null; publicada_em: string | null; apagada: boolean;
   dia_publicacao: string; publicacao_estimada: boolean;
+  /** QUANDO A REDE PAROU DE DEVOLVER A PEÇA — story vencido ou post apagado (coluna do MKT, 01/12).
+   *  Não é o mesmo que `apagada`, e a diferença custou 9% do mês de novembro em meia hora hoje: a
+   *  peça que saiu da rede **conta no ganho** da janela em que esteve no ar (as views aconteceram, e
+   *  tirá-las faria o mês encolher depois de acabado — R1 da régua) e **não conta no acervo**, porque
+   *  acervo é o que a casa tem hoje. */
+  saiu_da_rede_em?: string | null;
   /** De onde veio o ganho: medido ponta a ponta, nascida na janela, parcial (só desde a 1ª leitura
    *  de dentro) ou desconhecido. A tela precisa disto para não chamar parcial de completo. */
   ganhoOrigem?: 'diferenca' | 'nasceu_na_janela' | 'parcial' | 'desconhecido';
@@ -282,7 +288,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
       setPecasErro(null);
       const consolidada = await lerTudo<Peca>((de, ate) => {
         let q = supabase.from('v_mkt_peca_consolidada')
-          .select('origem, marca, conta, rede, tipo, peca_ref, leituras, primeira_leitura, ultima_leitura, views, publicada_em, apagada, dia_publicacao, publicacao_estimada');
+          .select('origem, marca, conta, rede, tipo, peca_ref, leituras, primeira_leitura, ultima_leitura, views, publicada_em, apagada, dia_publicacao, publicacao_estimada, saiu_da_rede_em');
         if (corteDia > '2000-01-01') q = q.or(`dia_publicacao.gte.${corteDia},ultima_leitura.gte.${corteDia}`);
         return q.order('origem').order('conta').order('rede').order('peca_ref').range(de, ate);
       });
@@ -340,6 +346,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
           primeira_leitura: l.primeira_leitura_na_janela, ultima_leitura: l.data_fim,
           views: l.views_no_fim, ganho, ganhoOrigem,
           publicada_em: l.publicada_em, apagada: c?.apagada ?? false,
+          saiu_da_rede_em: c?.saiu_da_rede_em ?? null,
           dia_publicacao: l.dia_publicacao, publicacao_estimada: l.publicacao_estimada,
         } satisfies Peca;
       });
@@ -557,6 +564,11 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
   // ACERVO: o acumulado de vida das peças do recorte, na última leitura delas. Não leva período no
   // rótulo — leva data (R1 e a tabela das três formas, em Harness/regua-dos-numeros.md).
   const viewsCasa = useMemo(() => pecasBase.reduce((a, pc) => a + (pc.views ?? 0), 0), [pecasBase]);
+  // O ACERVO É O QUE A CASA TEM HOJE, e peça que saiu da rede não está mais lá. O GANHO dela fica —
+  // ver o comentário em `saiu_da_rede_em`, no tipo. São duas perguntas, e por isso duas somas.
+  const saiuDaRede = useMemo(() => pecasBase.filter((pc) => pc.saiu_da_rede_em), [pecasBase]);
+  const acervoCasa = useMemo(
+    () => pecasBase.reduce((a, pc) => a + (pc.saiu_da_rede_em ? 0 : pc.views ?? 0), 0), [pecasBase]);
   // GANHO: o que entrou NA JANELA. É o único número da casa que pode se chamar "hoje".
   const ganhoCasa = useMemo(() => pecasBase.reduce((a, pc) => a + (pc.ganho ?? 0), 0), [pecasBase]);
   const ganhoParcial = useMemo(() => pecasBase.filter((pc) => pc.ganhoOrigem === 'parcial'), [pecasBase]);
@@ -1095,7 +1107,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                   )}
                   {temViews && porLeitura && viewsCasa > 0 && (
                     <div className="text-[12px] text-on-surface-variant -mt-2 mb-3">
-                      acervo das contas da casa no recorte: <b className="font-mono tabular-nums">{nf(viewsCasa)}</b> views somadas desde que cada peça nasceu, na leitura de {fimDia.slice(8, 10)}/{fimDia.slice(5, 7)} — os motores não entram aqui: o espelho deles entrega ganho, não acervo
+                      acervo das contas da casa no recorte: <b className="font-mono tabular-nums">{nf(acervoCasa)}</b> views somadas desde que cada peça nasceu, na leitura de {fimDia.slice(8, 10)}/{fimDia.slice(5, 7)}{saiuDaRede.length > 0 ? ` · ${nf(saiuDaRede.length)} peças saíram da rede e ficam fora daqui (o ganho delas fica, as views aconteceram)` : ''} — os motores não entram aqui: o espelho deles entrega ganho, não acervo
                     </div>
                   )}
                   {share.length > 0 ? (
