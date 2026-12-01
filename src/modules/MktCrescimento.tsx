@@ -802,6 +802,21 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
     for (const s of ult.values()) m.set(s.marca, (m.get(s.marca) ?? 0) + (s.seguidores ?? 0));
     return m;
   }, [pulsoSeg, fimDia, fRede]);
+  // O TOTAL DE VIDA AO LADO DO GANHO (01/12/2026, pedido do dono pelo canal do Pulso).
+  //
+  // Nasceu de uma confusão concreta: ele viu BP 578 e CP 1.027 no painel, o Pulso viu 1.247 e 1.669
+  // no banco deles, e os quatro números estavam certos — os meus eram o ganho de 14 dias, os deles o
+  // acervo de todos os tempos. Sem o acervo na tela, quem compara com outra fonte não tem como saber
+  // qual pergunta está olhando, e a conferência vira caça ao fantasma (gastei seis janelas até achar).
+  // O acervo sai da `contas_dias` SEM recorte: é por publicação, o total que cada post já somou.
+  const pulsoAcervoPorMarca = useMemo(() => {
+    const m = new Map<string, number>();
+    for (const d of pulsoContasDias) {
+      if (fRede && d.plataforma !== fRede) continue;
+      m.set(d.marca, (m.get(d.marca) ?? 0) + (d.views || 0));
+    }
+    return m;
+  }, [pulsoContasDias, fRede]);
   const pulsoCards = useMemo(() => pulsoMarcas
     .filter((marca) => !fMarca || marca === fMarca)
     .map((marca) => {
@@ -814,6 +829,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
         eng: rows.reduce((a, d) => a + (d.likes || 0) + (d.comentarios || 0) + (d.shares || 0), 0),
         plats: porPlataforma(rows),
         serie: serieDe(rows.map((d) => ({ dia: d.dia, v: d.views || 0 }))),
+        acervo: pulsoAcervoPorMarca.get(marca) ?? 0,
         seguidores: pulsoSegPorMarca.get(marca) ?? 0,
         contas: pulsoContas.filter((x) => x.marca === marca),
       };
@@ -1351,8 +1367,8 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                   <MotorCard key={pc.marca} titulo={`Pulso · ${pc.marca}`} cor={COR_SEC}
                     headline={pc.views > 0 ? `${nf(pc.views)} views` : '—'}
                     sub={pc.views > 0
-                      ? `${pc.pubs} publicações · ${nf(pc.eng)} interações (curtidas+comentários+compart.) · ${nf(pc.seguidores)} seguidores`
-                      : `sem leitura neste recorte · ${pc.contas.length} ${pc.contas.length === 1 ? 'conta' : 'contas'} · ${nf(pc.seguidores)} seguidores`}
+                      ? `${filtros.data === 'leitura' ? 'GANHAS no recorte' : 'acumuladas das peças publicadas no recorte'} · acervo (vida toda): ${nf(pc.acervo)} · ${pc.pubs} publicações · ${nf(pc.eng)} interações · ${nf(pc.seguidores)} seguidores`
+                      : `sem leitura neste recorte · acervo (vida toda): ${nf(pc.acervo)} · ${pc.contas.length} ${pc.contas.length === 1 ? 'conta' : 'contas'} · ${nf(pc.seguidores)} seguidores`}
                     serie={pc.serie} rotuloSerie="views/dia de publicação"
                     plats={pc.plats}
                     sacada={pc.plats.length >= 2 && pc.plats[0].pubs >= 2

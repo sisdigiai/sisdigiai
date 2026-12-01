@@ -38,6 +38,11 @@ const n = (v: number) => v.toLocaleString('pt-BR');
 
 export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: Recorte; recarga?: number }) {
   const [pecas, setPecas] = useState<Peca[] | null>(null);
+  /** O ACERVO: o total de vida de cada peça, SEM recorte (01/12/2026, pedido do dono pelo canal do
+   *  Pulso). Nasceu de uma confusão concreta — ele viu 578 e 1.027 no painel e o Pulso viu 1.247 e
+   *  1.669 no banco deles, e os quatro estavam certos: ganho de 14 dias contra acervo de todos os
+   *  tempos. Sem os dois na mesma linha, quem compara com outra fonte não sabe qual está olhando. */
+  const [acervo, setAcervo] = useState<Map<string, number> | null>(null);
   const [contas, setContas] = useState<Conta[] | null>(null);
   const [pulso, setPulso] = useState<{ linhas: Array<PulsoContaDia | PulsoLeituraDia>; estado: EstadoEspelho } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -60,6 +65,23 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
     }).then((l) => { setErro(null); setPecas(l); })
       .catch((e) => { setErro(String(e?.message ?? e)); setPecas([]); });
   }, [recorte, recarga, porPublicacao]);
+
+  useEffect(() => {
+    setAcervo(null);
+    lerTudo<{ marca: string | null; rede: string; views: number | null; saiu_da_rede_em: string | null }>((de, ate) => {
+      let q = supabase.from('v_mkt_peca_consolidada')
+        .select('marca, rede, views, saiu_da_rede_em, peca_ref').eq('apagada', false);
+      if (recorte.marcas) q = recorte.marcas.length === 1 ? q.eq('marca', recorte.marcas[0]) : q.in('marca', recorte.marcas);
+      if (recorte.rede) q = q.eq('rede', recorte.rede);
+      return q.order('marca', { nullsFirst: false }).order('rede').order('peca_ref').range(de, ate);
+    }).then((l) => {
+      const m = new Map<string, number>();
+      // Peça que saiu da rede fica fora do acervo — ela não está mais lá. O GANHO dela continua
+      // contado no recorte em que esteve no ar; são duas perguntas (ver 01/12 no MktCrescimento).
+      for (const x of l) if (!x.saiu_da_rede_em) m.set(`${x.marca ?? '?'}\u0000${x.rede}`, (m.get(`${x.marca ?? '?'}\u0000${x.rede}`) ?? 0) + (x.views ?? 0));
+      setAcervo(m);
+    }).catch(() => setAcervo(new Map()));
+  }, [recorte.marcas, recorte.rede, recarga]);
 
   // A FONTE DO PULSO SEGUE A RÉGUA, como a da casa (27/11/2026).
   //
@@ -236,7 +258,8 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                 <th className="px-4 py-1.5 text-left font-normal">marca</th>
                 <th className="px-4 py-1.5 text-left font-normal">rede</th>
                 <th className="px-4 py-1.5 text-right font-normal">peças</th>
-                <th className="px-4 py-1.5 text-right font-normal">views</th>
+                <th className="px-4 py-1.5 text-right font-normal">views {porPublicacao ? 'das peças do recorte' : 'ganhas no recorte'}</th>
+                <th className="px-4 py-1.5 text-right font-normal">acervo (vida toda)</th>
                 <th className="px-4 py-1.5 text-right font-normal">interações</th>
                 <th className="px-4 py-1.5 text-right font-normal">alcance (conta)</th>
               </tr>
@@ -253,6 +276,10 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                     {l.medidas === 0 ? <span className="text-muted">não medido</span> : n(l.views)}
                   </td>
                   <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
+                    {acervo == null ? <span className="text-muted">lendo…</span>
+                      : n(acervo.get(`${l.marca}\u0000${l.rede}`) ?? 0)}
+                  </td>
+                  <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
                     {l.comInter === 0 ? <span className="text-muted">não medido</span> : n(l.inter)}
                   </td>
                   <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
@@ -264,6 +291,9 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                 <td className="px-4 py-1.5 text-on-surface" colSpan={2}>total do recorte</td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(total.pecas)}</td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(total.views)}</td>
+                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
+                  {acervo == null ? '…' : n([...acervo.values()].reduce((a, v) => a + v, 0))}
+                </td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{total.inter === 0 ? '—' : n(total.inter)}</td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{total.alcance === 0 ? '—' : n(total.alcance)}</td>
               </tr>
