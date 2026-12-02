@@ -95,6 +95,40 @@ export type GanhoDaPeca<T> = {
   desde?: string;
 };
 
+// OS MESMOS QUATRO CASOS, PARTINDO DOS PONTOS QUE O BANCO JÁ ACHOU (02/12/2026).
+//
+// `fn_mkt_ganho_janela` devolve uma linha por peça com os dois pontos da conta prontos, e desde
+// 27/11 o Radar calculava o ganho a partir deles **com os quatro casos escritos à mão dentro do
+// componente**. Hoje o MKT achou a tabela marca × rede somando ACERVO sob o cabeçalho "views ganhas
+// no recorte" (Polá IG: 111.726 na tela, 413 de ganho medido — conferido por mim no banco em 02/12),
+// e o conserto é usar o mesmo ganho ali. Duas telas com a mesma pergunta não calculam duas vezes:
+// é a regra que este arquivo existe para cumprir.
+export type PontosDaJanela = {
+  views_no_inicio: number | null;
+  views_primeira_na_janela: number | null;
+  primeira_leitura_na_janela: string;
+  views_no_fim: number | null;
+  data_fim: string;
+  leituras_na_janela: number;
+  dia_publicacao: string;
+  publicacao_estimada: boolean;
+};
+
+export function ganhoDosPontos(l: PontosDaJanela, corte: string): { ganho: number | null; origem: GanhoDaPeca<unknown>['origem'] } {
+  if (l.views_no_inicio != null && l.views_no_fim != null) {
+    // Sem clamp: peça que PERDE view entra negativa. Aparar para zero infla e esconde.
+    return { ganho: l.views_no_fim - l.views_no_inicio, origem: 'diferenca' };
+  }
+  if (!l.publicacao_estimada && l.dia_publicacao >= corte && l.views_no_fim != null) {
+    return { ganho: l.views_no_fim, origem: 'nasceu_na_janela' };
+  }
+  if (l.leituras_na_janela >= 2 && l.views_no_fim != null && l.views_primeira_na_janela != null
+      && l.primeira_leitura_na_janela !== l.data_fim) {
+    return { ganho: l.views_no_fim - l.views_primeira_na_janela, origem: 'parcial' };
+  }
+  return { ganho: null, origem: 'desconhecido' };
+}
+
 export function ganhoNaJanela<T extends LeituraDeDia>(
   linhas: T[],
   corte: string,

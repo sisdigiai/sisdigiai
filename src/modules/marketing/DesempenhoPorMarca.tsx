@@ -5,7 +5,8 @@ import { lerTudo } from '../../lib/paginar';
 import { hojeBrasilia } from '../../lib/datas';
 import { aplicar, type Recorte } from '../../lib/recorte';
 import { espelhoMotoresEstado, type PulsoContaDia, type PulsoLeituraDia, type EstadoEspelho } from '../../lib/espelhoMotores';
-import { ultimaLeituraPorPeca, type LeituraDeDia } from '../../lib/leituraPorPeca';
+import { lerRpcTudo } from '../../lib/paginar';
+import { ultimaLeituraPorPeca, ganhoDosPontos, type LeituraDeDia, type PontosDaJanela } from '../../lib/leituraPorPeca';
 
 // O QUE CADA MARCA RENDEU NO RECORTE (25/11/2026).
 //
@@ -43,6 +44,24 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
    *  1.669 no banco deles, e os quatro estavam certos: ganho de 14 dias contra acervo de todos os
    *  tempos. Sem os dois na mesma linha, quem compara com outra fonte não sabe qual está olhando. */
   const [acervo, setAcervo] = useState<Map<string, number> | null>(null);
+  /** O GANHO DA JANELA POR MARCA × REDE (02/12/2026) — e por que ele faltava aqui.
+   *
+   *  Achado pelo MKT hoje, com a Meta aberta ao lado: a coluna desta tabela dizia **"views ganhas no
+   *  recorte"** e mostrava o ACERVO das peças lidas. Polá IG: **111.726** na tela, **1.051** na conta
+   *  da Meta. Conferido por mim no banco no mesmo dia, 30 dias: acervo 111.726 (bate com a tela),
+   *  **ganho medido 413** em 108 peças, 106 delas sem leitura anterior. Lancaster IG: acervo 103.375,
+   *  ganho 21.229, 458 de 681 peças lidas uma vez só.
+   *
+   *  A causa é a de sempre, e não é conta errada: views de rede são ACUMULADO DE VIDA, e o acervo das
+   *  marcas Meta entrou todo de uma vez em 19 e 20/11, quando a releitura começou. Ler o acervo como
+   *  "ganho" faz o passado inteiro virar resultado do mês. O rótulo é que mentia — e rótulo errado
+   *  vive meses (lição de 01/12, cinco defeitos na mesma noite, todos de rótulo).
+   *
+   *  Fonte: a MESMA `fn_mkt_ganho_janela` do Radar 360, pelos mesmos quatro casos de
+   *  lib/leituraPorPeca.ts. Peça sem leitura anterior não tem ganho conhecido, e desconhecido não é
+   *  zero: fica fora da soma e aparece contada na tela (R2/R6 da régua dos números). */
+  const [ganho, setGanho] = useState<Map<string, { ganho: number; com: number; sem: number }> | null>(null);
+  const [ganhoErro, setGanhoErro] = useState<string | null>(null);
   const [contas, setContas] = useState<Conta[] | null>(null);
   const [pulso, setPulso] = useState<{ linhas: Array<PulsoContaDia | PulsoLeituraDia>; estado: EstadoEspelho } | null>(null);
   const [erro, setErro] = useState<string | null>(null);
@@ -82,6 +101,38 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
       setAcervo(m);
     }).catch(() => setAcervo(new Map()));
   }, [recorte.marcas, recorte.rede, recarga]);
+
+  // O ganho só existe na régua de LEITURA: por publicação a pergunta é "o que as peças desta janela
+  // já renderam", e aí o acumulado atual é a resposta certa, não o acervo disfarçado.
+  useEffect(() => {
+    if (porPublicacao) { setGanho(null); setGanhoErro(null); return; }
+    let vivo = true;
+    setGanho(null); setGanhoErro(null);
+    const de = recorte.de ?? '2000-01-01';
+    const ate = recorte.ate ?? hojeBrasilia();
+    (async () => {
+      const { data: sessao } = await supabase.auth.getSession();
+      const token = sessao.session?.access_token;
+      if (!token) throw new Error('sem sessão');
+      const linhas = await lerRpcTudo<PontosDaJanela & { marca: string | null; rede: string }>(
+        import.meta.env.VITE_SUPABASE_URL, import.meta.env.VITE_SUPABASE_ANON_KEY, token,
+        'fn_mkt_ganho_janela', { p_de: de, p_ate: ate, p_marca: null, p_rede: null });
+      if (!vivo) return;
+      const m = new Map<string, { ganho: number; com: number; sem: number }>();
+      for (const l of linhas) {
+        const marca = l.marca ?? '(sem marca)';
+        if (recorte.marcas && !recorte.marcas.includes(l.marca ?? '')) continue;
+        if (recorte.rede && l.rede !== recorte.rede) continue;
+        const k = `${marca}\u0000${l.rede}`;
+        const a = m.get(k) ?? { ganho: 0, com: 0, sem: 0 };
+        const { ganho: g } = ganhoDosPontos(l, de);
+        if (g == null) a.sem += 1; else { a.ganho += g; a.com += 1; }
+        m.set(k, a);
+      }
+      setGanho(m);
+    })().catch((e) => { if (vivo) { setGanho(null); setGanhoErro(String(e?.message ?? e)); } });
+    return () => { vivo = false; };
+  }, [recorte, recarga, porPublicacao]);
 
   // A FONTE DO PULSO SEGUE A RÉGUA, como a da casa (27/11/2026).
   //
@@ -141,8 +192,14 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
       if (!a) continue;                                   // conta sem peça no recorte não inventa linha
       if (c.alcance != null) { a.alcance += c.alcance; a.comAlcance += 1; }
     }
-    return [...m.values()].sort((x, y) => y.views - x.views);
+    // Ordenar pela coluna que está na tela: na régua de leitura é o ganho, não o acervo. Tabela
+    // ordenada por número que ela não mostra faz o leitor procurar um critério que não existe.
+    const peso = (a: Acc) => (porPublicacao ? a.views : ganho?.get(`${a.marca}\u0000${a.rede}`)?.ganho ?? -Infinity);
+    return [...m.values()].sort((x, y) => peso(y) - peso(x));
   })();
+
+  /** Enquanto o ganho não chega, a coluna não mostra zero: zero é resultado, e isto é espera. */
+  const semGanhoAinda = !porPublicacao && ganho == null;
 
   const total = linhas.reduce((a, l) => ({
     pecas: a.pecas + l.pecas, views: a.views + l.views, inter: a.inter + l.inter, alcance: a.alcance + l.alcance,
@@ -161,10 +218,20 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
       const a = m.get(rede) ?? { rede, casa: 0, cortes: 0, pulso: 0 };
       m.set(rede, a); return a;
     };
-    for (const p of unicas) {
-      if (p.views == null) continue;
-      const a = pega(p.rede);
-      if (grupoDaMarca(p.marca) === 'cortes') a.cortes += p.views; else a.casa += p.views;
+    // A RÉGUA VALE PARA AS TRÊS COLUNAS. Até 02/12 a do Pulso trazia ganho e as duas da casa
+    // traziam acervo, na mesma linha, somadas num "total" — formas diferentes somadas (R7).
+    if (porPublicacao) {
+      for (const p of unicas) {
+        if (p.views == null) continue;
+        const a = pega(p.rede);
+        if (grupoDaMarca(p.marca) === 'cortes') a.cortes += p.views; else a.casa += p.views;
+      }
+    } else {
+      for (const [k, g] of ganho ?? []) {
+        const [marca, rede] = k.split('\u0000');
+        const a = pega(rede);
+        if (grupoDaMarca(marca) === 'cortes') a.cortes += g.ganho; else a.casa += g.ganho;
+      }
     }
     for (const d of pulso?.linhas ?? []) {
       if (d.dia < deDia || d.dia > ateDia) continue;
@@ -220,22 +287,22 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
               {porGrupo.map((l) => (
                 <tr key={`g-${l.rede}`} className="border-b border-outline/5">
                   <td className="px-4 py-1.5 text-on-surface">{l.rede}</td>
-                  <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{l.casa === 0 ? <span className="text-muted">—</span> : n(l.casa)}</td>
-                  <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{l.cortes === 0 ? <span className="text-muted">—</span> : n(l.cortes)}</td>
+                  <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{semGanhoAinda ? <span className="text-muted">{ganhoErro ? 'não apurado' : 'apurando…'}</span> : l.casa === 0 ? <span className="text-muted">—</span> : n(l.casa)}</td>
+                  <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{semGanhoAinda ? <span className="text-muted">{ganhoErro ? 'não apurado' : 'apurando…'}</span> : l.cortes === 0 ? <span className="text-muted">—</span> : n(l.cortes)}</td>
                   <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
                     {pulso == null ? <span className="text-muted">lendo…</span>
                       : pulso.estado !== 'ok' ? <span className="text-muted">espelho não lido</span>
                       : l.pulso === 0 ? <span className="text-muted">—</span> : n(l.pulso)}
                   </td>
-                  <td className="px-4 py-1.5 text-right tabular-nums text-on-surface font-semibold">{n(l.casa + l.cortes + l.pulso)}</td>
+                  <td className="px-4 py-1.5 text-right tabular-nums text-on-surface font-semibold">{semGanhoAinda ? <span className="text-muted font-normal">—</span> : n(l.casa + l.cortes + l.pulso)}</td>
                 </tr>
               ))}
               <tr className="border-t border-outline/15 font-semibold">
-                <td className="px-4 py-1.5 text-on-surface">views no recorte</td>
-                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(totGrupo.casa)}</td>
-                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(totGrupo.cortes)}</td>
+                <td className="px-4 py-1.5 text-on-surface">{porPublicacao ? 'views das peças do recorte' : 'views GANHAS no recorte'}</td>
+                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{semGanhoAinda ? <span className="text-muted font-normal">—</span> : n(totGrupo.casa)}</td>
+                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{semGanhoAinda ? <span className="text-muted font-normal">—</span> : n(totGrupo.cortes)}</td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(totGrupo.pulso)}</td>
-                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(totGrupo.casa + totGrupo.cortes + totGrupo.pulso)}</td>
+                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{semGanhoAinda ? <span className="text-muted font-normal">—</span> : n(totGrupo.casa + totGrupo.cortes + totGrupo.pulso)}</td>
               </tr>
             </tbody>
           </table>
@@ -258,10 +325,11 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                 <th className="px-4 py-1.5 text-left font-normal">marca</th>
                 <th className="px-4 py-1.5 text-left font-normal">rede</th>
                 <th className="px-4 py-1.5 text-right font-normal">peças</th>
-                <th className="px-4 py-1.5 text-right font-normal">views {porPublicacao ? 'das peças do recorte' : 'ganhas no recorte'}</th>
+                <th className="px-4 py-1.5 text-right font-normal">views {porPublicacao ? 'das peças do recorte' : 'GANHAS no recorte'}</th>
                 <th className="px-4 py-1.5 text-right font-normal">acervo (vida toda)</th>
-                <th className="px-4 py-1.5 text-right font-normal">interações</th>
-                <th className="px-4 py-1.5 text-right font-normal">alcance (conta)</th>
+                {/* Curtida e comentário TAMBÉM são acumulado de vida, e a coluna nunca disse isso. */}
+                <th className="px-4 py-1.5 text-right font-normal">interações {porPublicacao ? '' : '(acervo)'}</th>
+                <th className="px-4 py-1.5 text-right font-normal">alcance (soma dos dias)</th>
               </tr>
             </thead>
             <tbody>
@@ -273,7 +341,19 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                   {/* Zero medido e ausência de medição levam a ações opostas: uma é conteúdo ruim, a
                       outra é coleta que não existe. Nunca se escrevem igual. */}
                   <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">
-                    {l.medidas === 0 ? <span className="text-muted">não medido</span> : n(l.views)}
+                    {porPublicacao
+                      ? (l.medidas === 0 ? <span className="text-muted">não medido</span> : n(l.views))
+                      : (() => {
+                          const g = ganho?.get(`${l.marca}\u0000${l.rede}`);
+                          if (ganho == null) return <span className="text-muted">{ganhoErro ? 'não apurado' : 'apurando…'}</span>;
+                          if (g == null || g.com === 0) return <span className="text-muted" title={`${l.pecas} peça(s) lida(s) uma vez só: não dá para saber quanto renderam na janela`}>ganho desconhecido</span>;
+                          return (
+                            <span title={`${g.com} peça(s) com ganho apurado${g.sem > 0 ? ` · ${g.sem} lida(s) uma vez só, fora da soma` : ''}`}>
+                              {n(g.ganho)}
+                              {g.sem > 0 && <span className="text-muted font-normal"> <span className="font-mono text-[10px]">+{n(g.sem)}?</span></span>}
+                            </span>
+                          );
+                        })()}
                   </td>
                   <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
                     {acervo == null ? <span className="text-muted">lendo…</span>
@@ -290,7 +370,11 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
               <tr className="border-t border-outline/15 font-semibold">
                 <td className="px-4 py-1.5 text-on-surface" colSpan={2}>total do recorte</td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(total.pecas)}</td>
-                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">{n(total.views)}</td>
+                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface">
+                  {porPublicacao ? n(total.views)
+                    : ganho == null ? <span className="text-muted font-normal">{ganhoErro ? 'não apurado' : 'apurando…'}</span>
+                    : n([...ganho.values()].reduce((a, g) => a + g.ganho, 0))}
+                </td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
                   {acervo == null ? '…' : n([...acervo.values()].reduce((a, v) => a + v, 0))}
                 </td>
@@ -309,6 +393,19 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
             o Instagram e o Facebook entregam, o <strong>YouTube e o TikTok não</strong> — por isso a coluna
             fica em branco neles, e não zerada. Interação por peça hoje só existe de verdade no TikTok;
             no Instagram a coleta pede o número da conta, não o da peça.
+            {!porPublicacao && <>
+              {' '}<strong className="text-on-surface">Nesta régua a coluna de views é o GANHO</strong> —
+              a leitura de dentro da janela menos a última de antes dela, pelos quatro casos da régua
+              dos números. Peça lida uma vez só não tem ganho conhecido e fica <strong>fora da soma</strong>:
+              é o que o <span className="font-mono">+n?</span> ao lado do número conta. Até 02/12 esta
+              coluna somava o <strong>acervo</strong> das peças lidas com o nome de "views ganhas", e as
+              marcas Meta entraram com a vida toda em 19 e 20/11 — na Polá IG davam 111.726 onde o ganho
+              medido são 413. O acervo continua ao lado, na coluna dele, que não leva período.
+            </>}
+            {' '}<strong className="text-on-surface">O alcance soma os dias</strong>, e a mesma pessoa pode
+            contar em mais de um dia: não é gente única no período. Medido em 02/12, Polá IG em 30 dias —
+            283 somando os dias contra <strong>263</strong> que a Meta dá para 28 dias. O número de janela
+            da própria rede está pedido ao MKT; enquanto não chega, leia esta coluna como ordem de grandeza.
           </div>
         </>
       )}

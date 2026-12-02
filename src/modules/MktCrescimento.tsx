@@ -6,7 +6,7 @@ import OsiDiasCard from '../components/OsiDiasCard';
 import MapaCobertura from '../components/MapaCobertura';
 import { espelhoMotores, espelhoMotoresEstado, type PolaPetitDia, type EstadoEspelho, type PulsoContaDia, type PulsoLeituraDia, type LimeLeituraDia, type PulsoSegDia, type PulsoConta, type LimelightDia, type LimePubDia, type BlogDia, type EspelhoBlogs } from '../lib/espelhoMotores';
 import { lerTudo, lerRpcTudo } from '../lib/paginar';
-import { chaveDaPeca, type LeituraDeDia } from '../lib/leituraPorPeca';
+import { chaveDaPeca, ganhoDosPontos, type LeituraDeDia } from '../lib/leituraPorPeca';
 
 // RADAR 360 (2026-08-25) — o analytics social completo do grupo, aprovado em mock.
 // Decisão do dono: TODAS as redes, canais e marcas presentes na estrutura desde já;
@@ -329,18 +329,9 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
       const saida: Peca[] = linhas.map((l) => {
         const chave = `${l.origem}|${l.conta ?? ''}|${l.rede}|${l.peca_ref}`;
         const c = flags.get(chave);
-        const nasceuNaJanela = !l.publicacao_estimada && l.dia_publicacao >= corteDia;
-        let ganho: number | null = null;
-        let ganhoOrigem: Peca['ganhoOrigem'] = 'desconhecido';
-        if (l.views_no_inicio != null && l.views_no_fim != null) {
-          // Sem clamp: peça que PERDE view entra negativa. Aparar para zero infla e esconde.
-          ganho = l.views_no_fim - l.views_no_inicio; ganhoOrigem = 'diferenca';
-        } else if (nasceuNaJanela && l.views_no_fim != null) {
-          ganho = l.views_no_fim; ganhoOrigem = 'nasceu_na_janela';
-        } else if (l.leituras_na_janela >= 2 && l.views_no_fim != null && l.views_primeira_na_janela != null
-                   && l.primeira_leitura_na_janela !== l.data_fim) {
-          ganho = l.views_no_fim - l.views_primeira_na_janela; ganhoOrigem = 'parcial';
-        }
+        // Os quatro casos moram em lib/leituraPorPeca.ts desde 02/12: a tabela marca × rede do
+        // Espelho passou a precisar do mesmo ganho, e dois lugares com a mesma conta divergem.
+        const { ganho, origem: ganhoOrigem } = ganhoDosPontos(l, corteDia);
         return {
           origem: l.origem, marca: l.marca, conta: l.conta, rede: l.rede, tipo: l.tipo,
           peca_ref: l.peca_ref, leituras: l.leituras_na_janela,
