@@ -21,8 +21,10 @@
 // silêncio, toda leitura que já foi feita — e foi exatamente o que a saída A fez por uma hora e
 // meia. Por isso o que muda hoje (os selos) está dito na tela, e não só aqui.
 
-// Os valores moram no CSS (`--rede-*` em index.css, claro e escuro), nunca em hex solto no
-// componente: R-014. Aqui ficam só os nomes.
+// Os valores moram no CSS, nunca em hex solto no componente (R-014). E desde 02/12 nem o CSS
+// deste app os escolhe: `--rede-*` em index.css aponta para `--digiai-rede-*`, o bloco COPIADO
+// da fundação (`Cockpit/design_system/foundation/foundation.css` 1.1.0). Cor nova de rede nasce
+// lá; aqui só o nome e a sigla.
 
 export type Rede = { sigla: string; nome: string; cor: string };
 
@@ -39,7 +41,7 @@ export const REDES: Record<string, Rede> = {
 };
 
 /** Rede que ainda não tem cor no padrão fica neutra — nunca pega emprestada a cor de outra. */
-export const corDaRede = (rede: string): string => REDES[rede]?.cor ?? 'var(--color-muted)';
+export const corDaRede = (rede: string): string => REDES[rede]?.cor ?? 'var(--rede-outra)';
 
 export const siglaDaRede = (rede: string): string =>
   REDES[rede]?.sigla ?? rede.slice(0, 2).toUpperCase();

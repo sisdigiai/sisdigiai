@@ -70,20 +70,39 @@
   --color-eco-academy: #d97706;
   --color-eco-app: #94a3b8;
 
-  /* AS REDES (02/12/2026) — padrão de painel da casa, regra 6: cor fixa em toda a DIGIAI.
-     Escuro é o padrão deste app; o claro está mais abaixo, em [data-theme="light"].
-     Fechada na saída **B** pelo dono em 02/12, depois de o Geral ter escrito a atribuição do mock
-     (saída A) sem conferir o que as telas usavam: a A invertia o que o dono lê há meses aqui. B é
-     a atribuição que os gráficos deste app já tinham — azul é Facebook. O que muda neste app são
-     só os SELOS de sigla, que usavam as cores de marca das redes (YouTube e TikTok vermelhos). */
-  --rede-facebook:  #3987e5;
-  --rede-youtube:   #d95926;
-  --rede-tiktok:    #199e70;
-  --rede-instagram: #d55181;
-  --rede-kwai:      #c98500;
-  --rede-linkedin:  #9085e9;
-  --rede-x:         var(--color-muted);
-  --rede-pinterest: #c0444e;
+  /* AS REDES (02/12/2026) — bloco COPIADO DA FUNDAÇÃO, não escrito aqui.
+     Fonte: Cockpit/design_system/foundation/foundation.css 1.1.0, "COR DAS REDES SOCIAIS".
+     A fundação manda: "App que ainda não importa a fundação copia ESTE bloco inteiro, nunca um
+     valor solto." Este app ainda não importa a fundação (ela vive fora deste repo), então o bloco
+     está aqui inteiro, com os nomes da fundação — conferir contra ela é diff, não leitura.
+     ATENÇÃO AO TEMA: na fundação o :root é o CLARO; neste app o :root é o ESCURO. Os valores
+     foram trocados de lugar de propósito; os hex são os mesmos.
+     Atribuição fechada na saída **B** pelo dono em 02/12. Houve desvio no caminho: o padrão nasceu
+     com a atribuição do mock (saída A), que invertia o que as telas deste app usavam, e ela foi
+     publicada por uma hora e meia antes de o dono escolher a B. B é o que os gráficos já tinham —
+     azul é Facebook. O que mudou neste app foram só os SELOS de sigla (YouTube e TikTok eram
+     vermelhos, cor de marca da rede). */
+  --digiai-rede-facebook:   #3987e5;
+  --digiai-rede-youtube:    #d95926;
+  --digiai-rede-tiktok:     #199e70;
+  --digiai-rede-instagram:  #d55181;
+  --digiai-rede-kwai:       #c98500;
+  --digiai-rede-linkedin:   #9085e9;
+  --digiai-rede-pinterest:  #c0444e;
+  --digiai-rede-x:          #94A3B8;
+  /* Rede sem cor no padrão fica neutra: nunca pega emprestada a cor de outra. */
+  --digiai-rede-outra:      #94A3B8;
+
+  /* Os nomes curtos que os componentes usam apontam para a fundação — não repetem valor. */
+  --rede-facebook:  var(--digiai-rede-facebook);
+  --rede-youtube:   var(--digiai-rede-youtube);
+  --rede-tiktok:    var(--digiai-rede-tiktok);
+  --rede-instagram: var(--digiai-rede-instagram);
+  --rede-kwai:      var(--digiai-rede-kwai);
+  --rede-linkedin:  var(--digiai-rede-linkedin);
+  --rede-pinterest: var(--digiai-rede-pinterest);
+  --rede-x:         var(--digiai-rede-x);
+  --rede-outra:     var(--digiai-rede-outra);
 
   /* Tokens legados — módulos ainda não re-skinados continuam funcionando */
   --color-brand-primary: #2563EB;
@@ -101,13 +120,16 @@
    (bg-surface, text-on-surface, text-secondary, …) viram light juntas.
    ============================================================ */
 [data-theme="light"] {
-  --rede-facebook:  #2a78d6;
-  --rede-youtube:   #eb6834;
-  --rede-tiktok:    #1baf7a;
-  --rede-instagram: #c8456f;
-  --rede-kwai:      #eda100;
-  --rede-linkedin:  #6f63d4;
-  --rede-pinterest: #b03a44;
+  /* Redes, tema claro — mesmo bloco da fundação (lá ele mora no :root). */
+  --digiai-rede-facebook:   #2a78d6;
+  --digiai-rede-youtube:    #eb6834;
+  --digiai-rede-tiktok:     #1baf7a;
+  --digiai-rede-instagram:  #c8456f;
+  --digiai-rede-kwai:       #eda100;
+  --digiai-rede-linkedin:   #6f63d4;
+  --digiai-rede-pinterest:  #b03a44;
+  --digiai-rede-x:          #64748B;
+  --digiai-rede-outra:      #64748B;
 
   --color-surface: #f8f9fa;
   --color-surface-lowest: #eef1f4;
