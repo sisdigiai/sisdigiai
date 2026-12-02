@@ -262,8 +262,22 @@ export default function Google() {
     return [...mapa.entries()].sort((a, b) => b[1] - a[1]);
   }, [cancelados]);
 
+  // O cartão de menções é MENSAL — a view corta por mês — e isso aqui é o que estava quebrado em 02/12:
+  // a tabela desenhava TODOS os meses e o cabeçalho levava UM. Com outubro e novembro no ar, cada nome
+  // aparecia duas vezes sob o rótulo "10/2026" (o dono viu pela Kayllaine), e a linha de cobertura, que
+  // já filtrava por mês, falava de um mês diferente do que a tabela mostrava. É o mesmo defeito da manhã
+  // noutro cartão: o rótulo de período em cima de número que não é daquele período.
   const mencoesF = useMemo(() => mencoes.filter((m) => dentro(m.ficha)), [mencoes, dentro]);
-  const mesAtual = useMemo(() => mencoesF[0]?.mes ?? '', [mencoesF]);
+  const mesesMencao = useMemo(
+    () => [...new Set(mencoesF.map((m) => m.mes))].sort().reverse(),
+    [mencoesF],
+  );
+  const [mesEscolhido, setMesEscolhido] = useState<string>('');
+  const mesAtual = mesesMencao.includes(mesEscolhido) ? mesEscolhido : (mesesMencao[0] ?? '');
+  const mencoesMes = useMemo(
+    () => mencoesF.filter((m) => m.mes === mesAtual).sort((x, y) => y.mencoes - x.mencoes),
+    [mencoesF, mesAtual],
+  );
   const cobAtual = useMemo(
     () => cobertura.filter((c) => dentro(c.ficha)).filter((c) => c.mes === mesAtual)
       .reduce(
@@ -274,7 +288,7 @@ export default function Google() {
       ),
     [cobertura, mesAtual, dentro],
   );
-  const semConfirmar = mencoesF.some((m) => !m.confirmado);
+  const semConfirmar = mencoesMes.some((m) => !m.confirmado);
 
   if (erro) {
     return (
@@ -601,13 +615,30 @@ export default function Google() {
 
       {/* 3. menções por nome */}
       <div className="border border-outline/15 bg-surface-container">
-        <div className="px-3 py-2 border-b border-outline/15 flex items-center gap-2">
+        <div className="px-3 py-2 border-b border-outline/15 flex items-center gap-2 flex-wrap">
           <UserRound className="w-3.5 h-3.5 text-secondary" />
           <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
             Menções por nome {mesAtual ? `· ${mesAtual.split('-').reverse().join('/')}` : ''}
           </span>
+          {mesesMencao.length > 1 && (
+            <span className="ml-auto flex items-center gap-1">
+              {mesesMencao.map((m) => (
+                <button
+                  key={m}
+                  onClick={() => setMesEscolhido(m)}
+                  className={`px-2 py-0.5 font-mono text-[10px] uppercase tracking-wider border ${
+                    m === mesAtual
+                      ? 'border-outline/40 bg-surface-highest text-on-surface'
+                      : 'border-outline/15 text-muted hover:text-on-surface'
+                  }`}
+                >
+                  {m.split('-').reverse().join('/')}
+                </button>
+              ))}
+            </span>
+          )}
         </div>
-        {mencoesF.length === 0 ? (
+        {mencoesMes.length === 0 ? (
           <div className="px-3 py-3 text-[13px] text-muted">
             Nenhum nome mapeado {ficha === TODAS ? 'ainda' : 'nesta ficha'} — a lista vive em{' '}
             <code>ops.gbp_nome_citado</code>.
@@ -623,7 +654,7 @@ export default function Google() {
               </tr>
             </thead>
             <tbody>
-              {[...mencoesF].sort((a, b) => b.mencoes - a.mencoes).map((m) => (
+              {mencoesMes.map((m) => (
                 <tr key={`${m.mes}-${m.ficha}-${m.nome}`} className="border-t border-outline/10">
                   <td className="px-3 py-2 text-on-surface">
                     {m.nome}
@@ -657,8 +688,12 @@ export default function Google() {
           </p>
           <p>
             Janela a partir de 10/2026: foi quando a campanha de avaliação começou. Antes disso quase
-            ninguém citava nome ({cobAtual.com} de {cobAtual.avaliacoes} citam no mês atual). O filtro de
-            janela acima não mexe neste bloco — o corte dele é mensal, e está na view.
+            ninguém citava nome. <span className="text-on-surface">Este bloco mostra <em>um</em> mês —{' '}
+            {mesAtual ? mesAtual.split('-').reverse().join('/') : '—'}, com {cobAtual.com} de{' '}
+            {cobAtual.avaliacoes} avaliações citando algum nome mapeado</span>; os outros meses estão nos
+            botões do cabeçalho. Até 02/12 ele desenhava todos os meses sob o rótulo de um só, e cada nome
+            aparecia repetido. O filtro de janela do topo da tela não mexe aqui — o corte deste bloco é
+            mensal, e está na view.
           </p>
           {semConfirmar && (
             <p className="text-warning">
