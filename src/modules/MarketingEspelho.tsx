@@ -18,7 +18,7 @@ import CentralDeFontes from './marketing/CentralDeFontes';
 import DesempenhoPorMarca from './marketing/DesempenhoPorMarca';
 import RankingDePecas from './marketing/RankingDePecas';
 import FatosPublicaveis, { type FatoMkt, type MedicaoFato } from './marketing/FatosPublicaveis';
-import { corDaRede, siglaDaRede } from '../lib/redes';
+import { corDaRede, siglaDaRede, CORES_TROCADAS_EM } from '../lib/redes';
 import MktCrescimento, {
   Chip, RANGES, REDES, origemDaMarca, rotuloOrigem,
   type AbaRadar, type FiltrosMkt, type OrigemK,
@@ -519,6 +519,14 @@ export default function MarketingEspelho({ abaInicial = 'hoje' }: { abaInicial?:
                 onClick={() => setFRede(fRede === r.k ? '' : r.k)} />
             ))}
           </div>
+          {/* COR É RÓTULO. Quem decorou o vermelho do YouTube precisa ouvir que ele mudou — senão a
+              tela troca o significado de um sinal sem dizer, que é a mesma família do defeito que
+              custou a manhã de hoje. Os GRÁFICOS não mudaram: a cor deles virou o padrão da casa. */}
+          <div className="text-[11px] text-muted pl-[4.6rem]">
+            desde {CORES_TROCADAS_EM} os selos usam a mesma cor dos gráficos, que é o padrão da casa
+            (Facebook azul, YouTube laranja, TikTok verde, Instagram rosa) — antes aqui o YouTube e o
+            TikTok eram vermelhos. Os gráficos não mudaram.
+          </div>
           {/* A LINHA QUE FALTAVA, E QUE NÃO É UMA LINHA COMO AS OUTRAS. Em 20/11 o Espelho mostrava
               168k views em 961 peças e o Radar 41,8k em 469 — na MESMA janela, com o mesmo rótulo.
               Não era a janela: um contava por data de LEITURA e o outro por data de PUBLICAÇÃO. As
@@ -917,17 +925,15 @@ function SeloMarca({ on, onClick, code, origem, nome, cor }: {
   );
 }
 
-/** REDE EM SIGLA COLORIDA. Oito redes em oito quadrados do mesmo tamanho, na cor que o olho já
- *  conhece — nenhum nome escrito, porque "Instagram" e "Pinterest" ocupavam metade da linha e não
- *  informavam nada que o roxo e o vermelho não informem. Acesa fica preenchida: dá para ver de longe
- *  que existe um recorte de rede valendo, que era o engano mais comum da tela antiga.
- *  O nome completo fica no `title` e no `aria-label` — a sigla não é a única porta. */
-const REDE_SELO: Record<string, { sigla: string; cor: string }> = {
-  instagram: { sigla: 'IG', cor: '#E1306C' }, facebook: { sigla: 'FB', cor: '#1877F2' },
-  tiktok: { sigla: 'TT', cor: '#EE1D52' }, youtube: { sigla: 'YT', cor: '#FF0000' },
-  kwai: { sigla: 'KW', cor: '#FF7A00' }, linkedin: { sigla: 'LI', cor: '#0A66C2' },
-  x: { sigla: 'X', cor: '#71767B' }, pinterest: { sigla: 'PI', cor: '#E60023' },
-};
+/** REDE EM SIGLA COLORIDA. Oito redes em oito quadrados do mesmo tamanho — nenhum nome escrito,
+ *  porque "Instagram" e "Pinterest" ocupavam metade da linha sem informar nada que a cor não
+ *  informe. Acesa fica preenchida: dá para ver de longe que existe um recorte de rede valendo, que
+ *  era o engano mais comum da tela antiga. O nome completo fica no `title` e no `aria-label`.
+ *
+ *  A COR SAIU DAQUI EM 02/12 (regra 6 do padrão de painel). Este bloco era o SEGUNDO mapa de cor do
+ *  app — usava as cores de marca das redes (IG rosa, FB azul) enquanto os gráficos usavam outras —,
+ *  e dois sistemas de cor no mesmo app é o que a regra existe para fechar. Agora vem de
+ *  lib/redes.ts, que é o mesmo lugar de onde os gráficos leem. */
 
 function SeloRede({ k, label, on, onClick }: { k: string; label: string; on: boolean; onClick: () => void }) {
   const s = { sigla: siglaDaRede(k), cor: corDaRede(k) };

@@ -7,7 +7,7 @@ import MapaCobertura from '../components/MapaCobertura';
 import { espelhoMotores, espelhoMotoresEstado, type PolaPetitDia, type EstadoEspelho, type PulsoContaDia, type PulsoLeituraDia, type LimeLeituraDia, type PulsoSegDia, type PulsoConta, type LimelightDia, type LimePubDia, type BlogDia, type EspelhoBlogs } from '../lib/espelhoMotores';
 import { lerTudo, lerRpcTudo } from '../lib/paginar';
 import { chaveDaPeca, ganhoDosPontos, type LeituraDeDia } from '../lib/leituraPorPeca';
-import { corDaRede, CORES_TROCADAS_EM } from '../lib/redes';
+import { corDaRede } from '../lib/redes';
 
 // RADAR 360 (2026-08-25) — o analytics social completo do grupo, aprovado em mock.
 // Decisão do dono: TODAS as redes, canais e marcas presentes na estrutura desde já;
@@ -1177,16 +1177,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                         ))}
                       </div>
                       <div className={lbl + ' mt-2'}>{temViews ? 'participação de views por plataforma · motores + contas da casa' : 'participação de engajamento por rede'}</div>
-                      {/* COR É RÓTULO, e este rótulo mudou. Até 02/12 cada tela da casa pintava as
-                          redes de um jeito, e aqui o azul era o Facebook. Trocar sem dizer faria
-                          toda leitura antiga virar mentira na memória de quem lê. */}
-                      <div className="mt-2 text-[11px] text-muted">
-                        as cores das redes mudaram em {CORES_TROCADAS_EM} para o padrão da casa:
-                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('instagram') }} /> Instagram,
-                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('facebook') }} /> Facebook,
-                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('youtube') }} /> YouTube,
-                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('tiktok') }} /> TikTok — antes o azul era o Facebook.
-                      </div>
+
                     </>
                   ) : <div className="text-sm text-muted py-3">sem publicações medidas neste recorte — se a marca é nova no censo, a curva nasce com os próximos dias.</div>}
                 </div>

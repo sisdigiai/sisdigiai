@@ -3,19 +3,24 @@
 // De onde vem: o padrão de painel aprovado pelo dono hoje (`Cockpit/design_system/padrao-painel.md`,
 // regra 6) — "as redes têm cor fixa em toda a casa, e texto nunca usa a cor da série".
 //
-// O QUE ESTAVA ERRADO AQUI, medido no próprio código em 02/12: este app tinha **dois** mapas de cor
-// e nenhum deles era o do padrão.
-//   · `PLAT_COR` (MktCrescimento) usava os quatro tons do padrão **cada um na rede seguinte**:
-//     facebook com o azul que é do Instagram, youtube com o laranja que é do Facebook, tiktok com o
-//     verde que é do YouTube — e ainda um quinto tom para o Instagram, que não existe no padrão;
-//   · `REDE_SELO` (MarketingEspelho) usava as cores de marca das redes (IG rosa, FB azul).
-// O Limelight achou exatamente a mesma rotação no código dele. Ou seja: a mesma cor queria dizer
-// rede diferente em cada tela da casa.
+// O QUE ESTAVA ERRADO AQUI, medido no próprio código em 02/12: este app tinha **dois** mapas de cor.
+//   · `PLAT_COR` (MktCrescimento) pintava os gráficos — Facebook azul, YouTube laranja, TikTok
+//     verde, Instagram rosa;
+//   · `REDE_SELO` (MarketingEspelho) pintava os selos de sigla com as cores de MARCA das redes —
+//     YouTube e TikTok vermelhos, Facebook azul-Meta, Instagram rosa-Instagram.
+// Dois sistemas de cor no mesmo app é o que a regra 6 existe para fechar, e o Limelight e o Pulso
+// tinham ainda outros dois. Quatro atribuições em três telas.
 //
-// POR QUE ISSO IMPORTA MAIS DO QUE PARECE: cor é rótulo. O dono leu "azul = Facebook" no Radar
-// durante meses, e a troca inverte isso. Por isso a tela **diz uma vez, escrito, que as cores
-// mudaram e em que dia** — rótulo trocado em silêncio é o defeito que custou o dia 02/12 de manhã.
+// A ATRIBUIÇÃO FOI FECHADA NA SAÍDA **B** PELO DONO (02/12). Houve um desvio no meio do caminho, e
+// ele fica escrito porque é a lição: o padrão nasceu com a atribuição do mock (saída A), que
+// invertia o que este app mostra há meses, e eu publiquei a A às 10h35 sem que ninguém tivesse
+// decidido entre as duas. O Geral viu no ar, o dono escolheu B, e às 12h a tela voltou. **B é a
+// atribuição que os gráficos deste app já tinham**: azul é Facebook.
 //
+// POR QUE ISSO IMPORTA MAIS DO QUE PARECE: cor é rótulo. Trocar a cor de uma rede reescreve, em
+// silêncio, toda leitura que já foi feita — e foi exatamente o que a saída A fez por uma hora e
+// meia. Por isso o que muda hoje (os selos) está dito na tela, e não só aqui.
+
 // Os valores moram no CSS (`--rede-*` em index.css, claro e escuro), nunca em hex solto no
 // componente: R-014. Aqui ficam só os nomes.
 
@@ -41,6 +46,6 @@ export const siglaDaRede = (rede: string): string =>
 
 export const nomeDaRede = (rede: string): string => REDES[rede]?.nome ?? rede;
 
-/** O dia em que as cores viraram o padrão da casa, para a tela poder avisar quem já tinha decorado
- *  as antigas. Sai daqui quando deixar de ser novidade — o dono decide quando. */
+/** O dia em que os selos passaram a usar a cor dos gráficos, para a tela poder dizer o que mudou a
+ *  quem já tinha decorado o vermelho do YouTube. Sai daqui quando deixar de ser novidade. */
 export const CORES_TROCADAS_EM = '02/12';

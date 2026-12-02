@@ -72,13 +72,15 @@
 
   /* AS REDES (02/12/2026) — padrão de painel da casa, regra 6: cor fixa em toda a DIGIAI.
      Escuro é o padrão deste app; o claro está mais abaixo, em [data-theme="light"].
-     Antes deste dia cada tela tinha a sua: o Radar usava estes mesmos quatro tons, cada um na rede
-     SEGUINTE, e os selos usavam as cores de marca das redes. Cor é rótulo — a tela avisa a troca. */
-  --rede-instagram: #3987e5;
-  --rede-facebook:  #d95926;
-  --rede-youtube:   #199e70;
-  --rede-tiktok:    #c98500;
-  --rede-kwai:      #d55181;
+     Fechada na saída **B** pelo dono em 02/12, depois de o Geral ter escrito a atribuição do mock
+     (saída A) sem conferir o que as telas usavam: a A invertia o que o dono lê há meses aqui. B é
+     a atribuição que os gráficos deste app já tinham — azul é Facebook. O que muda neste app são
+     só os SELOS de sigla, que usavam as cores de marca das redes (YouTube e TikTok vermelhos). */
+  --rede-facebook:  #3987e5;
+  --rede-youtube:   #d95926;
+  --rede-tiktok:    #199e70;
+  --rede-instagram: #d55181;
+  --rede-kwai:      #c98500;
   --rede-linkedin:  #9085e9;
   --rede-x:         var(--color-muted);
   --rede-pinterest: #c0444e;
@@ -99,11 +101,11 @@
    (bg-surface, text-on-surface, text-secondary, …) viram light juntas.
    ============================================================ */
 [data-theme="light"] {
-  --rede-instagram: #2a78d6;
-  --rede-facebook:  #eb6834;
-  --rede-youtube:   #1baf7a;
-  --rede-tiktok:    #eda100;
-  --rede-kwai:      #c8456f;
+  --rede-facebook:  #2a78d6;
+  --rede-youtube:   #eb6834;
+  --rede-tiktok:    #1baf7a;
+  --rede-instagram: #c8456f;
+  --rede-kwai:      #eda100;
   --rede-linkedin:  #6f63d4;
   --rede-pinterest: #b03a44;
 
