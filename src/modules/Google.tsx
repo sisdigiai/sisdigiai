@@ -274,10 +274,35 @@ export default function Google() {
   );
   const [mesEscolhido, setMesEscolhido] = useState<string>('');
   const mesAtual = mesesMencao.includes(mesEscolhido) ? mesEscolhido : (mesesMencao[0] ?? '');
-  const mencoesMes = useMemo(
-    () => mencoesF.filter((m) => m.mes === mesAtual).sort((x, y) => y.mencoes - x.mencoes),
-    [mencoesF, mesAtual],
-  );
+  // O mês de comparação é o imediatamente anterior ENTRE OS QUE EXISTEM, não "o mês passado": se a
+  // coleta tiver buraco, inventar 0 para um mês que ninguém leu seria a mentira do dia.
+  const mesAnterior = useMemo(() => {
+    const i = mesesMencao.indexOf(mesAtual);
+    return i >= 0 ? (mesesMencao[i + 1] ?? '') : '';
+  }, [mesesMencao, mesAtual]);
+  // Linha por NOME, não por (nome × mês) — era isso que duplicava a Kayllaine. E quem foi citado no mês
+  // de comparação aparece mesmo sem menção no mês da vez: o Thiago passou de 74 em 10/2026 para 2 em
+  // 11/2026, e um cartão que simplesmente o omite faz parecer que o número sumiu.
+  const mencoesMes = useMemo(() => {
+    const doMes = new Map(mencoesF.filter((m) => m.mes === mesAtual).map((m) => [m.nome, m]));
+    const doAnterior = new Map(
+      mencoesF.filter((m) => m.mes === mesAnterior).map((m) => [m.nome, m.mencoes]),
+    );
+    const nomes = [...new Set([...doMes.keys(), ...doAnterior.keys()])];
+    return nomes
+      .map((nome) => {
+        const atual = doMes.get(nome);
+        return {
+          nome,
+          confirmado: atual?.confirmado ?? mencoesF.find((m) => m.nome === nome)?.confirmado ?? false,
+          mencoes: atual?.mencoes ?? 0,
+          media_estrelas: atual?.media_estrelas ?? null,
+          mencoes_ruins: atual?.mencoes_ruins ?? null,
+          antes: doAnterior.get(nome) ?? null,
+        };
+      })
+      .sort((x, y) => y.mencoes - x.mencoes || (y.antes ?? 0) - (x.antes ?? 0));
+  }, [mencoesF, mesAtual, mesAnterior]);
   const cobAtual = useMemo(
     () => cobertura.filter((c) => dentro(c.ficha)).filter((c) => c.mes === mesAtual)
       .reduce(
@@ -507,7 +532,14 @@ export default function Google() {
                 <tr key={r.review_id} className="border-t border-outline/10 align-top">
                   <td className="px-3 py-2 w-14 font-mono text-[11px] text-warning">{'★'.repeat(r.estrelas)}</td>
                   <td className="px-3 py-2 w-56 text-secondary">{r.ficha}</td>
-                  <td className="px-3 py-2 w-20 font-mono text-[10px] text-muted">{brCurto(r.criada_em)}</td>
+                  {/* 02/12: aqui faltava o ANO, e esta fila não tem corte de período de propósito — as
+                      duas avaliações ruins de hoje são de 30/11/**2022** e 09/01/**2021** e liam-se como
+                      "30/11" e "09/01", isto é, como se fossem desta semana. A idade em dias entra junto
+                      porque é ela que diz se a resposta ainda serve. */}
+                  <td className="px-3 py-2 w-24 font-mono text-[10px] text-muted whitespace-nowrap">
+                    {br(r.criada_em)}
+                    <span className="block text-[9px]">{diasAtras(r.criada_em)} dias</span>
+                  </td>
                   <td className="px-3 py-2 text-on-surface">
                     {r.comentario?.split('\n')[0].slice(0, 120) || <span className="text-muted">sem comentário</span>}
                   </td>
@@ -648,14 +680,21 @@ export default function Google() {
             <thead>
               <tr className="font-mono text-[9px] uppercase tracking-wider text-muted">
                 <th className="text-left px-3 py-2">Nome citado</th>
-                <th className="text-right px-3 py-2">Menções</th>
+                <th className="text-right px-3 py-2">
+                  Menções {mesAtual ? mesAtual.split('-').reverse().join('/') : ''}
+                </th>
                 <th className="text-right px-3 py-2">Média</th>
                 <th className="text-right px-3 py-2">Menções ruins</th>
+                {mesAnterior && (
+                  <th className="text-right px-3 py-2 text-muted">
+                    Menções {mesAnterior.split('-').reverse().join('/')}
+                  </th>
+                )}
               </tr>
             </thead>
             <tbody>
               {mencoesMes.map((m) => (
-                <tr key={`${m.mes}-${m.ficha}-${m.nome}`} className="border-t border-outline/10">
+                <tr key={m.nome} className="border-t border-outline/10">
                   <td className="px-3 py-2 text-on-surface">
                     {m.nome}
                     {!m.confirmado && (
@@ -663,10 +702,24 @@ export default function Google() {
                         a confirmar
                       </span>
                     )}
+                    {m.mencoes === 0 && (
+                      <span className="ml-2 text-muted text-[11px]">
+                        nenhuma menção neste mês
+                      </span>
+                    )}
                   </td>
                   <td className="px-3 py-2 text-right text-on-surface">{m.mencoes}</td>
-                  <td className="px-3 py-2 text-right text-on-surface">{m.media_estrelas}</td>
-                  <td className="px-3 py-2 text-right text-on-surface">{m.mencoes_ruins}</td>
+                  <td className="px-3 py-2 text-right text-on-surface">
+                    {m.media_estrelas ?? <span className="text-muted">—</span>}
+                  </td>
+                  <td className="px-3 py-2 text-right text-on-surface">
+                    {m.mencoes_ruins ?? <span className="text-muted">—</span>}
+                  </td>
+                  {mesAnterior && (
+                    <td className="px-3 py-2 text-right text-muted">
+                      {m.antes ?? '—'}
+                    </td>
+                  )}
                 </tr>
               ))}
               {cobAtual.sem > 0 && (
@@ -675,6 +728,7 @@ export default function Google() {
                   <td className="px-3 py-2 text-right text-muted">{cobAtual.sem}</td>
                   <td className="px-3 py-2 text-right text-muted">—</td>
                   <td className="px-3 py-2 text-right text-muted">—</td>
+                  {mesAnterior && <td className="px-3 py-2 text-right text-muted">—</td>}
                 </tr>
               )}
             </tbody>
@@ -691,9 +745,16 @@ export default function Google() {
             ninguém citava nome. <span className="text-on-surface">Este bloco mostra <em>um</em> mês —{' '}
             {mesAtual ? mesAtual.split('-').reverse().join('/') : '—'}, com {cobAtual.com} de{' '}
             {cobAtual.avaliacoes} avaliações citando algum nome mapeado</span>; os outros meses estão nos
-            botões do cabeçalho. Até 02/12 ele desenhava todos os meses sob o rótulo de um só, e cada nome
-            aparecia repetido. O filtro de janela do topo da tela não mexe aqui — o corte deste bloco é
-            mensal, e está na view.
+            botões do cabeçalho, e a última coluna traz o mês anterior ao lado para a queda ou a subida
+            aparecer sem trocar de tela. Até 02/12 este bloco desenhava todos os meses sob o rótulo de um
+            só, e cada nome aparecia repetido. O filtro de janela do topo da tela não mexe aqui — o corte
+            deste bloco é mensal, e está na view.
+          </p>
+          <p>
+            <span className="text-on-surface">Novembro não é outubro, e a diferença é medida, não falha de
+            coleta:</span> a Lancaster teve 95 avaliações em 10/2026 contra 37 em 11/2026, e dentro disso o
+            Thiago passou de 74 menções para 2 enquanto a Taty foi de 4 para 13. Quem atendeu mudou, ou
+            quem pediu avaliação mudou — o cartão mostra o quê, não o porquê.
           </p>
           {semConfirmar && (
             <p className="text-warning">
