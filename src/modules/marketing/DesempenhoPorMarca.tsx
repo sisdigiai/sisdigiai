@@ -184,12 +184,12 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
       /** Gente única de 28 dias, por conta, do dia mais novo que cada conta tem no recorte. Entre
        *  CONTAS da mesma marca ainda se soma, e isso é o que dá para fazer: a rede responde por
        *  conta, não por marca. Entre DIAS nunca se soma. */
-      unico28: number | null; unico28Em: string | null };
+      unico28: number | null; unico28Em: string | null; unico28Contas: number };
     const m = new Map<string, Acc>();
     const chave = (marca: string, rede: string) => `${marca}\u0000${rede}`;
     for (const p of unicas) {
       const k = chave(p.marca ?? '(sem marca)', p.rede);
-      const a = m.get(k) ?? { marca: p.marca ?? '(sem marca)', rede: p.rede, pecas: 0, views: 0, medidas: 0, inter: 0, comInter: 0, alcance: 0, comAlcance: 0, unico28: null, unico28Em: null };
+      const a = m.get(k) ?? { marca: p.marca ?? '(sem marca)', rede: p.rede, pecas: 0, views: 0, medidas: 0, inter: 0, comInter: 0, alcance: 0, comAlcance: 0, unico28: null, unico28Em: null, unico28Contas: 0 };
       a.pecas += 1;
       if (p.views != null) { a.views += p.views; a.medidas += 1; }
       const i = (p.curtidas ?? 0) + (p.comentarios ?? 0) + (p.compartilhamentos ?? 0);
@@ -214,7 +214,12 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
       const k = kc.slice(0, kc.lastIndexOf('\u0000'));
       const a = m.get(k);
       if (!a) continue;
-      a.unico28 = (a.unico28 ?? 0) + u.v;
+      // NÃO SE SOMA ENTRE CONTAS (regra 3 do padrão de painel, 02/12): a mesma pessoa pode seguir
+      // duas contas da marca, e somar a contaria duas vezes — o mesmo erro que somar os dias.
+      // Hoje toda marca × rede tem uma conta só com `alcance_28d` (medido em 02/12), então o
+      // número não muda; a trava é para o dia em que houver duas.
+      a.unico28 = a.unico28 == null ? u.v : a.unico28;
+      a.unico28Contas += 1;
       if (!a.unico28Em || u.dia > a.unico28Em) a.unico28Em = u.dia;
     }
     // Ordenar pela coluna que está na tela: na régua de leitura é o ganho, não o acervo. Tabela
@@ -228,8 +233,9 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
 
   const total = linhas.reduce((a, l) => ({
     pecas: a.pecas + l.pecas, views: a.views + l.views, inter: a.inter + l.inter, alcance: a.alcance + l.alcance,
-    unico28: a.unico28 + (l.unico28 ?? 0),
-  }), { pecas: 0, views: 0, inter: 0, alcance: 0, unico28: 0 });
+    // Gente única não entra no total: marcas diferentes compartilham público, e somar as contaria
+    // duas vezes. A linha do total escreve "não se soma" em vez de um número que não existe.
+  }), { pecas: 0, views: 0, inter: 0, alcance: 0 });
 
   // CADA LINHA NOS TRÊS GRUPOS (25/11/2026, desenho do dono). A pergunta que isto responde e a
   // tabela de baixo não: "desta rede, quanto é da casa, quanto é dos cortes, quanto é do Pulso".
@@ -394,6 +400,7 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                         então não respondia pergunta nenhuma. Fica no title, para quem conferir. */}
                     {l.comAlcance === 0 ? <span className="text-muted">a rede não dá</span>
                       : l.unico28 == null ? <span className="text-muted" title={`soma dos dias no recorte: ${n(l.alcance)} — não é gente única`}>sem 28 dias</span>
+                      : l.unico28Contas > 1 ? <span className="text-muted" title={`${l.unico28Contas} contas nesta marca e rede — gente única não se soma entre contas`}>{l.unico28Contas} contas</span>
                       : <span title={`gente única nos 28 dias até ${l.unico28Em?.slice(8, 10)}/${l.unico28Em?.slice(5, 7)} · a soma dos dias no recorte daria ${n(l.alcance)}`}>{n(l.unico28)}</span>}
                   </td>
                 </tr>
@@ -410,8 +417,8 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                   {acervo == null ? '…' : n([...acervo.values()].reduce((a, v) => a + v, 0))}
                 </td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{total.inter === 0 ? '—' : n(total.inter)}</td>
-                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant" title="gente única por conta, somada entre contas: a mesma pessoa pode seguir duas marcas da casa">
-                  {total.unico28 === 0 ? '—' : n(total.unico28)}
+                <td className="px-4 py-1.5 text-right tabular-nums text-muted font-normal" title="gente única não se soma entre contas nem entre marcas: a mesma pessoa segue mais de uma">
+                  não se soma
                 </td>
               </tr>
             </tbody>
