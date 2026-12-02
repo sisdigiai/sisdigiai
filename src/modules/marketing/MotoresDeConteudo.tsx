@@ -316,11 +316,17 @@ export default function MotoresDeConteudo({ recorte, limelight, pulso, espMkt, h
                   {Object.entries(pulso.views_por_plataforma).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${mil(v)}`).join(' · ')}
                 </Linha>
                 <Linha k="última peça">
-                  {/* "HÁ -1D" É A TELA DIZENDO O QUE NÃO SABE DIZER (01/12/2026, visto pelo agente do
-                      Pulso às 23h45). O espelho deles marca a última peça em 02/12 porque a data sai
-                      em UTC, e às 23h45 de Brasília o UTC já virou — a peça é de hoje, o rótulo é de
-                      amanhã. Negativo vira "hoje", que é verdade, e a data crua fica no title para
-                      quem conferir não achar que sumiu. Perguntado a eles. */}
+                  {/* DIA NEGATIVO NUNCA CHEGA À TELA. Nasceu de um caso concreto: em 01/12/2026 às
+                      23h45 a linha dizia "há -1d", porque o espelho do Pulso marcava a última peça em
+                      02/12 — a data saía em UTC, e à meia-noite menos quinze de Brasília o UTC já
+                      tinha virado. A peça era de hoje; o rótulo, de amanhã.
+                      A ORIGEM JÁ FOI CORRIGIDA por eles na mesma noite (migration 114 do Pulso:
+                      `ultima_publicacao` e `ultima_descoberta` passaram a sair no dia de Brasília),
+                      e conferido às 23h57 o valor chega 0 — este ramo não dispara mais.
+                      FICA ASSIM MESMO. Não é remendo do defeito deles: é o piso da tela. Qualquer
+                      fonte com relógio à frente do meu volta a produzir negativo, e "há -1d" não é
+                      um número errado, é a tela dizendo o que não sabe dizer. O title guarda a data
+                      crua para quem conferir não achar que ela sumiu. */}
                   {pulsoUltimaPubDias != null && pulsoUltimaPubDias < 0
                     ? <span className="text-success" title={`o espelho do Pulso marca ${pulso.ultima_publicacao} — data em UTC, à frente do dia de Brasília`}>hoje ✓</span>
                     : pulsoUltimaPubDias != null && pulsoUltimaPubDias <= 2
