@@ -1404,9 +1404,19 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                       : `sem leitura neste recorte · acervo (vida toda): ${nf(pc.acervo)} · ${pc.contas.length} ${pc.contas.length === 1 ? 'conta' : 'contas'} · ${nf(pc.seguidores)} seguidores`}
                     serie={pc.serie} rotuloSerie={filtros.data === 'leitura' ? 'views ganhas/dia' : 'views/dia de publicação'}
                     plats={pc.plats} rotuloContagem={filtros.data === 'leitura' ? 'lidos' : 'pubs'}
-                    sacada={pc.plats.length >= 2 && pc.plats[0].pubs >= 2
-                      ? (() => { const top = [...pc.plats].sort((a, b) => b.vpp - a.vpp)[0]; return `melhor eficiência: ${platName(top.plat)} (${nf(Math.round(top.vpp))} views/pub)`; })()
-                      : pc.contas.find((x) => x.observacao)?.observacao ?? undefined} />
+                    sacada={(() => {
+                      // ELEGER UM "MELHOR" ENTRE ZEROS É INVENTAR RESULTADO. Visto na tela em 01/12:
+                      // as quatro redes com 0 views e a linha dizendo "melhor eficiência: TikTok
+                      // (0 views/pub)" — o TikTok só estava em primeiro porque empate ordena por
+                      // alguma coisa. Sem ninguém à frente, a frase cala e dá lugar à observação do
+                      // canal, que é informação de verdade.
+                      const top = pc.plats.length >= 2 && pc.plats[0].pubs >= 2
+                        ? [...pc.plats].sort((a, b) => b.vpp - a.vpp)[0] : null;
+                      if (top && top.vpp > 0) {
+                        return `melhor eficiência: ${platName(top.plat)} (${nf(Math.round(top.vpp))} views/${filtros.data === 'leitura' ? 'lido' : 'pub'})`;
+                      }
+                      return pc.contas.find((x) => x.observacao)?.observacao ?? undefined;
+                    })()} />
                 )) : <MotorVazio titulo="Pulso · canais faceless" motivo={fOrigem ? `o recorte é ${rotuloOrigem(fOrigem)}` : 'o filtro de marca exclui os canais do Pulso'} />}
                 {mostrarLime ? (
                   <MotorCard titulo="Limelight · fábrica Mello" cor={COR_OK}
@@ -1416,7 +1426,11 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                       : `acervo das ${limeTot.pubs} peças publicadas no período — não é o ganho da janela · ${nf(limeSegAtual)} seguidores no censo próprio`}
                     serie={serieDe(limePubF.map((d) => ({ dia: d.dia, v: d.views || 0 })))} rotuloSerie="views/dia de publicação"
                     plats={limePlats}
-                    sacada={limePlats.length >= 2 && limePlats[0].pubs >= 2 ? (() => { const top = [...limePlats].sort((a, b) => b.vpp - a.vpp)[0]; return `melhor eficiência: ${platName(top.plat)} (${nf(Math.round(top.vpp))} views/pub)`; })() : undefined} />
+                    sacada={(() => {
+                      const top = limePlats.length >= 2 && limePlats[0].pubs >= 2
+                        ? [...limePlats].sort((a, b) => b.vpp - a.vpp)[0] : null;
+                      return top && top.vpp > 0 ? `melhor eficiência: ${platName(top.plat)} (${nf(Math.round(top.vpp))} views/pub)` : undefined;
+                    })()} />
                 ) : <MotorVazio titulo="Limelight · fábrica Mello" motivo={fOrigem ? `o recorte é ${rotuloOrigem(fOrigem)}` : 'o filtro de marca exclui a fábrica'} />}
                 {mostrarBlogs ? (
                   <MotorCard titulo="Blogs regionais · 5 sites" cor={COR_WARN}
