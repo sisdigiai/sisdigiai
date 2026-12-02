@@ -533,8 +533,8 @@ export default function Google() {
                   <td className="px-3 py-2 w-14 font-mono text-[11px] text-warning">{'★'.repeat(r.estrelas)}</td>
                   <td className="px-3 py-2 w-56 text-secondary">{r.ficha}</td>
                   {/* 02/12: aqui faltava o ANO, e esta fila não tem corte de período de propósito — as
-                      duas avaliações ruins de hoje são de 30/11/**2022** e 09/01/**2021** e liam-se como
-                      "30/11" e "09/01", isto é, como se fossem desta semana. A idade em dias entra junto
+                      duas avaliações ruins de hoje são de 30/11/**2022** (1.463 dias) e 09/01/**2019**
+                      (2.884 dias), e liam-se como "30/11" e "09/01" — como se fossem desta semana. A idade em dias entra junto
                       porque é ela que diz se a resposta ainda serve. */}
                   <td className="px-3 py-2 w-24 font-mono text-[10px] text-muted whitespace-nowrap">
                     {br(r.criada_em)}
