@@ -2,6 +2,26 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), simplificado.
 
+## 2026-12-02 — Menções por nome: a Taty entra no mapa, e o cartão parou de repetir nome
+
+Pedido do dono no cartão "Menções por nome" da tela /google.
+
+- **A Taty entrou no mapa de nome citado** (migration `280`): taty/tati/tatiana/tatiane (+ thaty/thati por
+  vizinhança) são apelidos da **mesma linha**. Medido antes de gravar: 4 menções em 10/2026 e 13 em
+  11/2026, média 5,00. Só na marca `lancaster` — a marca da casa se chama Óticas Taty Mello, e nas fichas
+  da Mello o apelido pegaria elogio de loja como se fosse elogio de pessoa; a prova (e) da migration trava
+  nisso. Primeira linha do mapa com `confirmado = true`: foi o dono que disse o nome e as grafias.
+- **O "2 Kayllaine" era o cartão, não o mapa.** A tabela desenhava todos os meses da view sob o rótulo de
+  um só. Agora é um mês por vez, com botão por mês, e o mês escolhido manda na tabela, na cobertura e no
+  aviso de "a confirmar".
+- **Coluna do mês anterior**, porque o primeiro conserto fez as 74 menções do Thiago desaparecerem da
+  tela: uma linha por nome, com o mês de comparação ao lado, e quem foi citado antes aparece mesmo com 0 no
+  mês da vez. 11/2026: Taty 13 (4) · Kayllaine 4 (8) · Thiago 2 (74) · Nicolly 0 (4).
+- **A fila de ruins sem resposta ganhou o ano e a idade.** Ela não tem corte de período de propósito, mas
+  imprimia só dia/mês: as duas ruins de hoje são de 30/11/**2022** (1.463 dias) e 09/01/**2019** (2.884 dias) e
+  liam-se como se fossem desta semana. A de 2022 é a que cita "a Tati" — e é por isso que a Taty aparece com 0 menções
+  ruins na janela da campanha.
+
 ## 2026-12-02 — A ficha de cada ideia da Receita ganha os passos
 
 **Pedido do dono no canal do Agente de Receita, em 02/12** ("ter as páginas das ideias individuais,
