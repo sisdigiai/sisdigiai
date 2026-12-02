@@ -2,6 +2,38 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), simplificado.
 
+## 2026-12-02 — O acervo estava assinando como ganho na tabela marca × rede
+
+**Achado pelo MKT, com a Meta aberta ao lado.** A coluna do meio da tabela *marca × rede* dizia
+**"views ganhas no recorte"** e mostrava o **acervo** das peças lidas. Conferido por mim no banco no
+mesmo dia, janela de 30 dias: Polá IG **111.726** na tela contra **413** de ganho medido; Lancaster
+IG 103.375 contra 21.229; Lancaster FB 26.750 contra 13.314. O MKT tinha a prova do outro lado: a
+conta da Meta dá 1.051 na Polá IG.
+
+A causa é a de sempre e não é conta errada: **views de rede são acumulado de vida**, e o acervo das
+marcas Meta entrou todo de uma vez em 19 e 20/11, quando a releitura começou. O passado inteiro
+aparecia como resultado do mês, sob um cabeçalho que prometia o contrário.
+
+**Pior do que o rótulo: duas réguas na mesma linha.** A tabela dos três grupos trazia casa e cortes
+em acervo e o Pulso em ganho — e **somava as duas** num total (R7 da régua dos números, formas
+diferentes não se somam).
+
+Consertado (commit `f13b428`): o ganho vem da **mesma `fn_mkt_ganho_janela` do Radar 360**, e os
+quatro casos saíram do componente para `lib/leituraPorPeca.ts` (`ganhoDosPontos`) — duas telas com a
+mesma pergunta não calculam duas vezes. Peça lida uma vez só **não tem ganho conhecido**: fica fora
+da soma e aparece contada ao lado como `+n?`, porque desconhecido não é zero (R2/R6). A ordenação
+passou a ser pela coluna que está na tela. "Interações" virou **"interações (acervo)"**: curtida
+também é acumulado de vida, e essa coluna nunca disse isso.
+
+**Alcance não é gente única.** A coluna soma o alcance de cada dia, e a mesma pessoa conta mais de
+uma vez: medido em 02/12, Polá IG em 30 dias dá 283 somando os dias contra os **263** que a Meta
+entrega para 28 dias. A tela passou a dizer isso em palavra; o número de janela da própria rede está
+pedido ao MKT, e só ele transforma a coluna em gente única.
+
+**Decidido no mesmo turno:** as três perguntas simples que o MKT propôs (conta por dia, post desde
+que lemos, seguidores) viram a **primeira aba da própria página Marketing**, que abre por padrão —
+não página nova. Barra nova e régua nova foi exatamente o que produziu o 168k × 41,8k de 20/11.
+
 ## 2026-12-01 — O painel passou a poder pedir coleta, a um motor
 
 **O botão "coletar" do Pulso, dentro da faixa "de quando é o dado".** O dono, em 27/11: *"clico em
