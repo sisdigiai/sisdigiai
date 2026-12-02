@@ -2,6 +2,29 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), simplificado.
 
+## 2026-12-02 — A ficha de cada ideia da Receita ganha os passos
+
+**Pedido do dono no canal do Agente de Receita, em 02/12** ("ter as páginas das ideias individuais,
+para irmos incluindo tudo que precisa ser feito para cada ideia", "controlada por ti, via banco e o
+front"), e o "Sim, na ficha" dele à pergunta de onde os passos moram. Feito pelo Receita, direto no
+`main`, como a regra da página Receita permite.
+
+Dentro de cada ficha da aba Ideias (`#/receita/ideias/<ideia>`) aparece agora o bloco **"O que
+precisa ser feito"**: os passos em ordem, quem faz, o estado (a fazer, fazendo, feito, travado), o
+prazo e a nota. Em cima, a barra de passos feitos, o próximo passo e em quem a ideia está parada. No
+card da lista, o próximo passo de cada ideia que já tem passos.
+
+- **Banco (migration 279):** tabela `receita.ideia_passo`; a view `v_receita_ideias` ganhou a coluna
+  `passos` no fim; RPC `rpc_receita_gravar_passos(slug, passos)`, que troca a lista inteira da ideia
+  e não toca na escolha de foco do dono. Passo feito leva a data; passo travado leva o motivo; prazo
+  que não existe fica nulo e a tela escreve "sem data".
+- **Fonte:** `Cockpit/receita/passos/<slug>.md`, levado pela carga
+  `Cockpit/scripts/receita-passos-sync.mjs`. Na tela os passos são só leitura.
+- **Estado em 02/12:** 46 passos em 6 ideias (as seis do dono, P48 a P53). As outras 49 fichas dizem
+  que ainda não têm passos escritos.
+
+Não entrou nesta versão: incluir ou marcar passo pela tela, e a linha por empresa dentro da ideia.
+
 ## 2026-12-02 — O acervo estava assinando como ganho na tabela marca × rede
 
 **Achado pelo MKT, com a Meta aberta ao lado.** A coluna do meio da tabela *marca × rede* dizia

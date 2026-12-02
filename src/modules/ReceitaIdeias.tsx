@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { AlertTriangle, ArrowLeft, Crosshair, Lightbulb } from 'lucide-react';
+import { AlertTriangle, ArrowLeft, Crosshair, Lightbulb, ListChecks } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { ComoLer, Tile } from './ReceitaUI';
+import { Barra, ComoLer, Tile, diaEscrito, diasAte, emDias, hojeBrt } from './ReceitaUI';
 
 // Aba Ideias da página Receita (migration 224; pedido do dono em 11/11/2026).
 //
@@ -11,15 +11,25 @@ import { ComoLer, Tile } from './ReceitaUI';
 // A ficha vem de `Cockpit/receita/ideias/*.md` pela carga. Toda "conta" que aparece aqui é hipótese do
 // Receita, salvo quando o próprio texto diz "medido": por isso ela é mostrada como TEXTO, nunca somada
 // nem formatada como dinheiro do placar. Somar hipótese daria um total com cara de previsão.
+//
+// OS PASSOS (migration 279; pedido do dono em 02/12/2026): dentro de cada ficha, o que precisa ser feito,
+// por quem e em que estado. Vêm de `Cockpit/receita/passos/<slug>.md` pela carga e são só leitura aqui:
+// quem atualiza é o Receita, pelo banco. Prazo nulo aparece como "sem data", nunca como data inventada.
 
 interface Item { tipo: 'p' | 'li'; texto: string }
 interface SecaoFicha { titulo: string; itens: Item[] }
 type Escolha = 'foco' | 'depois' | 'nao';
+type EstadoPasso = 'a_fazer' | 'fazendo' | 'feito' | 'travado';
+interface Passo {
+  ordem: number; texto: string; quem: string; estado: EstadoPasso;
+  prazo: string | null; feito_em: string | null; nota: string | null; atualizado_em: string;
+}
 interface Ideia {
   slug: string; codigo: string; ordem: number; titulo: string; grupo: string; veredito: string;
   resumo: string; conta: string | null; dias: string | null; prova: string | null; origem: string | null;
   secoes: SecaoFicha[]; escolha: Escolha | null; escolha_nota: string | null;
   escolha_por: string | null; escolha_em: string | null; atualizado_em: string;
+  passos: Passo[];
 }
 
 // Classe escrita inteira, não montada: o Tailwind só gera o que encontra literal no código.
@@ -40,6 +50,21 @@ const ESCOLHA: Record<Escolha, { rotulo: string; botao: string; classe: string }
   depois: { rotulo: 'para depois', botao: 'Deixar para depois', classe: 'bg-info-bg text-info border-info-bd' },
   nao:    { rotulo: 'descartada',  botao: 'Descartar',    classe: 'bg-surface-high text-muted border-outline/30' },
 };
+
+const ESTADO_PASSO: Record<EstadoPasso, { rotulo: string; classe: string }> = {
+  a_fazer: { rotulo: 'a fazer', classe: 'bg-surface-high text-muted border-outline/30' },
+  fazendo: { rotulo: 'fazendo', classe: 'bg-info-bg text-info border-info-bd' },
+  feito:   { rotulo: 'feito',   classe: 'bg-success-bg text-success border-success-bd' },
+  travado: { rotulo: 'travado', classe: 'bg-warning-bg text-warning border-warning-bd' },
+};
+
+// A chave vem do banco sem acento; nome que a tela não conhece aparece como veio.
+const QUEM: Record<string, string> = {
+  dono: 'dono', receita: 'Receita', loja: 'loja', mkt: 'Marketing', mkt_clearix: 'Marketing do Clearix',
+  eco: 'Orquestrador do eco', app: 'agente do app', geral: 'Orquestrador Geral',
+};
+const quemFaz = (q: string) => QUEM[q] ?? q;
+const proximoPasso = (passos: Passo[]) => passos.find((p) => p.estado !== 'feito') ?? null;
 
 // Passou disto, a tela avisa. Não é trava: quem decide quantas frentes abre é o dono.
 const FOCO_DEMAIS = 3;
@@ -153,6 +178,7 @@ function Lista({ ideias }: { ideias: Ideia[] }) {
       <ComoLer>
         <p>Todas as ideias do Agente de Receita, com a ficha completa de cada uma. Abre a ficha para escolher o que a casa foca, deixa para depois ou descarta.</p>
         <p><strong className="font-semibold text-on-surface">A conta de cada card é hipótese</strong>, salvo quando o texto diz “medido”. Por isso ela aparece como texto e nunca é somada.</p>
+        <p>Dentro da ficha estão os <strong className="font-semibold text-on-surface">passos</strong>: o que precisa ser feito, quem faz e em que estado está. Passo “sem data” é passo sem data combinada.</p>
       </ComoLer>
 
       {emFoco > FOCO_DEMAIS && (
@@ -207,6 +233,7 @@ function Lista({ ideias }: { ideias: Ideia[] }) {
                 <dl className="mt-auto space-y-1 border-t border-outline/10 pt-2 text-[12px]">
                   <Linha rotulo="Conta">{i.conta ?? 'não medida'}</Linha>
                   <Linha rotulo="Dias até o primeiro real">{i.dias ?? 'não estimado'}</Linha>
+                  {i.passos.length > 0 && <LinhaProximo passos={i.passos} />}
                 </dl>
                 <span className="font-mono text-[9px] uppercase tracking-wider text-muted">{i.grupo}</span>
               </a>
@@ -294,6 +321,8 @@ function Ficha({ ideia, emFoco, aoGravar }: { ideia: Ideia; emFoco: number; aoGr
         </p>
       )}
 
+      <Passos passos={ideia.passos} />
+
       <section aria-labelledby="titulo-escolha" className="border border-outline/30 bg-surface-container p-4 space-y-3">
         <div className="flex items-center gap-2">
           <Crosshair className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
@@ -363,6 +392,93 @@ function Ficha({ ideia, emFoco, aoGravar }: { ideia: Ideia; emFoco: number; aoGr
       </p>
       <Voltar />
     </div>
+  );
+}
+
+// ─────────────────────────────────────────────────────────── os passos da ideia
+
+function LinhaProximo({ passos }: { passos: Passo[] }) {
+  const p = proximoPasso(passos);
+  const feitos = passos.filter((x) => x.estado === 'feito').length;
+  return (
+    <Linha rotulo={`Próximo passo · ${feitos} de ${passos.length} feitos`}>
+      {p ? <><strong className="font-semibold">{quemFaz(p.quem)}:</strong> {p.texto}</> : 'todos feitos'}
+    </Linha>
+  );
+}
+
+function Passos({ passos }: { passos: Passo[] }) {
+  const hoje = hojeBrt();
+  const feitos = passos.filter((p) => p.estado === 'feito').length;
+  const abertos = passos.filter((p) => p.estado !== 'feito');
+  const proximo = proximoPasso(passos);
+  // Em quem a ideia está parada: quantos passos abertos cada um tem, na ordem em que aparecem.
+  const porQuem = abertos.reduce<Record<string, number>>((m, p) => ({ ...m, [p.quem]: (m[p.quem] ?? 0) + 1 }), {});
+  const gravado = passos.reduce<string | null>((m, p) => (m === null || p.atualizado_em > m ? p.atualizado_em : m), null);
+
+  return (
+    <section aria-labelledby="titulo-passos" className="space-y-3">
+      <div className="flex items-center gap-3">
+        <ListChecks className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
+        <h3 id="titulo-passos" className="font-mono text-[10px] uppercase tracking-[0.2em] text-secondary">O que precisa ser feito</h3>
+        <span className="h-px flex-1 bg-outline/15" />
+      </div>
+
+      {passos.length === 0 ? (
+        <p className="max-w-3xl text-[13px] text-on-surface-variant">
+          Esta ideia ainda não tem passos escritos. Eles entram quando a ideia for puxada: marca “foco” abaixo,
+          ou pede ao Agente de Receita.
+        </p>
+      ) : (
+        <>
+          <div className="max-w-3xl space-y-2">
+            <Barra feito={feitos} total={passos.length} rotulo="Passos feitos" tom={feitos === passos.length ? 'bom' : 'neutro'} />
+            {proximo && (
+              <p className="text-[13px] text-on-surface">
+                <strong className="font-semibold">Próximo:</strong> {proximo.texto}{' '}
+                <span className="text-on-surface-variant">({quemFaz(proximo.quem)})</span>
+              </p>
+            )}
+            {abertos.length > 0 && (
+              <p className="text-[12px] text-on-surface-variant">
+                Em aberto, por quem faz:{' '}
+                {Object.entries(porQuem).map(([q, n], k) => (
+                  <span key={q}>{k > 0 && ' · '}{quemFaz(q)} <span className="tabular-nums">{n}</span></span>
+                ))}
+              </p>
+            )}
+          </div>
+
+          <ol className="max-w-3xl divide-y divide-outline/10 border border-outline/15 bg-surface-container">
+            {passos.map((p) => {
+              const falta = p.prazo && p.estado !== 'feito' ? diasAte(p.prazo, hoje) : null;
+              return (
+                <li key={p.ordem} className="flex gap-3 p-3">
+                  <span className="w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] tabular-nums text-muted">{p.ordem}</span>
+                  <div className="min-w-0 flex-1 space-y-1">
+                    <p className={`text-[14px] ${p.estado === 'feito' ? 'text-on-surface-variant' : 'text-on-surface'}`}>{p.texto}</p>
+                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-on-surface-variant">
+                      <Selo classe={ESTADO_PASSO[p.estado]?.classe}>{ESTADO_PASSO[p.estado]?.rotulo ?? p.estado}</Selo>
+                      <span>{quemFaz(p.quem)}</span>
+                      {p.estado === 'feito' && p.feito_em
+                        ? <span className="tabular-nums">feito em {diaEscrito(p.feito_em)}</span>
+                        : p.prazo && falta !== null
+                          ? <span className={`tabular-nums ${falta < 0 ? 'text-danger' : ''}`}>até {diaEscrito(p.prazo)} ({emDias(falta)})</span>
+                          : <span>sem data</span>}
+                    </div>
+                    {p.nota && <p className="text-[12px] text-muted">{p.nota}</p>}
+                  </div>
+                </li>
+              );
+            })}
+          </ol>
+
+          <p className="font-mono text-[9px] uppercase tracking-wider text-muted tabular-nums">
+            passos gravados pelo Receita{gravado ? ` em ${quando(gravado)}` : ''} · quem atualiza é ele, pelo banco
+          </p>
+        </>
+      )}
+    </section>
   );
 }
 
