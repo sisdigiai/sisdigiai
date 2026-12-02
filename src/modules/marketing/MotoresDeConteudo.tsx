@@ -5,7 +5,7 @@ import { type Recorte } from '../../lib/recorte';
 import { lerTudo } from '../../lib/paginar';
 import { ultimaLeituraPorPeca, somarCampo, type LeituraDeDia } from '../../lib/leituraPorPeca';
 import {
-  espelhoMotoresEstado,
+  espelhoMotoresEstado, CADENCIA_PULSO,
   type PulsoDia, type PulsoLongoDia, type PulsoLeituraDia, type LimePubDia, type EstadoEspelho,
   type EspelhoLimelight, type EspelhoPulso,
 } from '../../lib/espelhoMotores';
@@ -316,10 +316,17 @@ export default function MotoresDeConteudo({ recorte, limelight, pulso, espMkt, h
                   {Object.entries(pulso.views_por_plataforma).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${mil(v)}`).join(' · ')}
                 </Linha>
                 <Linha k="última peça">
-                  {pulsoUltimaPubDias != null && pulsoUltimaPubDias <= 2
+                  {/* "HÁ -1D" É A TELA DIZENDO O QUE NÃO SABE DIZER (01/12/2026, visto pelo agente do
+                      Pulso às 23h45). O espelho deles marca a última peça em 02/12 porque a data sai
+                      em UTC, e às 23h45 de Brasília o UTC já virou — a peça é de hoje, o rótulo é de
+                      amanhã. Negativo vira "hoje", que é verdade, e a data crua fica no title para
+                      quem conferir não achar que sumiu. Perguntado a eles. */}
+                  {pulsoUltimaPubDias != null && pulsoUltimaPubDias < 0
+                    ? <span className="text-success" title={`o espelho do Pulso marca ${pulso.ultima_publicacao} — data em UTC, à frente do dia de Brasília`}>hoje ✓</span>
+                    : pulsoUltimaPubDias != null && pulsoUltimaPubDias <= 2
                     ? <span className="text-success">{pulsoUltimaPubDias === 0 ? 'hoje ✓' : `há ${pulsoUltimaPubDias}d`}</span>
                     : <span className="text-warning">{pulso.ultima_publicacao ?? '—'}</span>}
-                  {' · '}coleta diária 11h
+                  {' · '}coleta {CADENCIA_PULSO}
                 </Linha>
                 {pulso.custo_caixa_total_brl != null && (
                   <Linha k="receita">

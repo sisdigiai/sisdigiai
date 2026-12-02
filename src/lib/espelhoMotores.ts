@@ -461,3 +461,15 @@ export async function estadoColetaPulso(): Promise<EstadoColeta | null> {
     return null;
   }
 }
+
+/**
+ * CADÊNCIA DECLARADA PELOS MOTORES. Não é medição minha: é o que cada motor diz que faz, e muda
+ * quando eles mudam. Fica num lugar só porque em 01/12 a mesma frase vivia em duas telas e uma
+ * ficou velha no mesmo dia em que a escrevi — a faixa dizia "3h, 6h45 e 16h30" e o cartão do Pulso
+ * dizia "coleta diária 11h", nenhuma das duas certa depois da mudança deles.
+ *
+ * Leva a DATA da declaração junto, pelo mesmo motivo que todo número da casa leva: quem ler daqui a
+ * um mês precisa saber se está lendo o combinado de hoje ou o de outubro.
+ */
+export const CADENCIA_PULSO = '3h, 6h45, 13h e 23h30, mais os stories às 16h30';
+export const CADENCIA_PULSO_DESDE = '01/12';

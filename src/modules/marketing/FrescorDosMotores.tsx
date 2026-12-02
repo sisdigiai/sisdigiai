@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Radio, RefreshCw } from 'lucide-react';
 import {
   espelhoMotoresEstado, pedirColetaPulso, estadoColetaPulso,
+  CADENCIA_PULSO, CADENCIA_PULSO_DESDE,
   type EstadoEspelho, type EstadoColeta,
 } from '../../lib/espelhoMotores';
 import { hojeBrasilia } from '../../lib/datas';
@@ -113,8 +114,8 @@ export default function FrescorDosMotores(
         não traz nada deixaria a luz verde. Nos <b>Blogs</b> a leitura chega por evento, de quem abre a
         página: dia sem linha é dia sem leitor, não medidor parado, e por isso ali não acende aviso —
         falta um sinal de medidor vivo, pedido a eles em 27/11. <b>Cadência declarada pelos motores:</b>{' '}
-        Pulso às 3h, 6h45, 13h e 23h30, mais os stories às 16h30 (cadência nova de 01/12, declarada
-        por eles); Limelight às 10h, uma vez ao dia — entre uma rodada e a outra o
+        Pulso às {CADENCIA_PULSO} (declarada por eles em {CADENCIA_PULSO_DESDE}); Limelight às 10h,
+        uma vez ao dia — entre uma rodada e a outra o
         número dele não se move, então "hoje" à tarde quer dizer "o que havia de manhã". Passe o mouse
         em cada um para ver. O botão <b>coletar</b> do Pulso vai buscar agora (5 a 8 min, um pedido a
         cada 15 min pelo teto do servidor deles) e a página relê sozinha ao terminar; a setinha do topo

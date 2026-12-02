@@ -756,12 +756,17 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
     return [...m.entries()].sort((a, b) => a[0].localeCompare(b[0]));
   };
   // `publicacoes` é opcional porque a view de LEITURA do Pulso não a tem — e não deveria ter:
-  // "quantos posts saíram" é pergunta de publicação. Nessa régua a contagem vem por fora.
-  const porPlataforma = (rows: { plataforma: string; publicacoes?: number; views: number; likes: number; comentarios: number; shares: number }[]) => {
+  // "quantos posts saíram" é pergunta de publicação. Nessa régua a contagem é `posts_lidos`.
+  //
+  // ATÉ 01/12 ESTA COLUNA ERA ZERO EM TODA A RÉGUA DE LEITURA, em silêncio. A linha lida tem
+  // `posts_lidos` e não `publicacoes`, então `r.publicacoes || 0` somava nada — e a coluna de
+  // decisão do cartão, views/pub, saía 0 para todo canal do Pulso. Não foi o dono que viu primeiro
+  // porque o número ERRADO era zero, e zero numa tabela parece ausência de movimento.
+  const porPlataforma = (rows: { plataforma: string; publicacoes?: number; posts_lidos?: number; views: number; likes: number; comentarios: number; shares: number }[]) => {
     const m = new Map<string, { pubs: number; views: number; eng: number }>();
     for (const r of rows) {
       const c = m.get(r.plataforma) ?? { pubs: 0, views: 0, eng: 0 };
-      c.pubs += r.publicacoes || 0; c.views += r.views || 0;
+      c.pubs += r.publicacoes ?? r.posts_lidos ?? 0; c.views += r.views || 0;
       c.eng += (r.likes || 0) + (r.comentarios || 0) + (r.shares || 0);
       m.set(r.plataforma, c);
     }
@@ -825,6 +830,15 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
       return {
         marca,
         views: rows.reduce((a, d) => a + (d.views || 0), 0),
+        // LIDO COM ZERO NÃO É "SEM LEITURA" (01/12/2026, achado pelo agente do Pulso no banco deles).
+        //
+        // Recorte hoje · Bastidores PULSO · por leitura: a tela dizia "sem leitura neste recorte" e a
+        // tabela mostrava 0 nas quatro redes. O banco tinha 51 posts LIDOS, 0 com movimento, 0 views
+        // novas — o robô passou em todos e nenhum rendeu. São duas frases diferentes e a tela estava
+        // dando a errada: "não medi" quando o certo era "medi e deu zero". É a R6 da régua ao
+        // contrário, e engana para o outro lado: faz parecer medidor parado o que é canal sem tração.
+        lidos: rows.reduce((a, d) => a + ((d as { posts_lidos?: number }).posts_lidos ?? 0), 0),
+        movimento: rows.reduce((a, d) => a + ((d as { posts_com_movimento?: number }).posts_com_movimento ?? 0), 0),
         pubs: pubRows.reduce((a, d) => a + (d.publicacoes || 0), 0),
         eng: rows.reduce((a, d) => a + (d.likes || 0) + (d.comentarios || 0) + (d.shares || 0), 0),
         plats: porPlataforma(rows),
@@ -839,6 +853,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
   const pulsoTot = useMemo(() => ({
     views: pulsoCards.reduce((a, x) => a + x.views, 0),
     pubs: pulsoCards.reduce((a, x) => a + x.pubs, 0),
+    lidos: pulsoCards.reduce((a, x) => a + x.lidos, 0),
     eng: pulsoCards.reduce((a, x) => a + x.eng, 0),
   }), [pulsoCards]);
   // O LIMELIGHT SÓ SABE RESPONDER "POR PUBLICAÇÃO" (27/11/2026, R7 da régua dos números).
@@ -928,6 +943,13 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
     + (mostrarLime && limeSoPublicacao ? 0
        : mostrarLime ? (filtros.data === 'leitura' ? limeGanho : limeTot.views) : 0);
   const pubsRecorte = (mostrarPulso ? pulsoTot.pubs : 0) + (mostrarLime ? limeTot.pubs : 0);
+  // Quantos posts o robô LEU no recorte — a contagem da régua de leitura. Serve para a tela separar
+  // "não há motor nesta marca" de "o motor leu tudo e nenhum post rendeu" (01/12/2026).
+  const lidosRecorte = mostrarPulso ? pulsoTot.lidos : 0;
+  // HÁ MOTOR É PERGUNTA DE CADASTRO, NÃO DE RESULTADO. Até hoje a tela decidia isso por
+  // `viewsRecorte > 0`, então um canal que existe, foi lido e não rendeu nada aparecia como marca
+  // SEM motor — e o dono via "esta marca não tem motor de vídeo" no Bastidores do Pulso, que tem.
+  const haMotor = mostrarPulso || mostrarLime;
   const engRecorte = (mostrarPulso ? pulsoTot.eng : 0) + (mostrarLime ? limePubF.reduce((a, d) => a + (d.likes || 0) + (d.comentarios || 0) + (d.shares || 0), 0) : 0);
   const sharePlats = useMemo(() => {
     const m = new Map<string, number>();
@@ -1061,7 +1083,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
             // das 26.502 do Limelight. Somar não duplica, e isso foi medido, não suposto: o espelho do
             // Pulso lê só as contas dele e a `leitura_dia` só as da DIGIAI (conferido em 17/11, zero
             // linhas cruzadas). As parcelas ficam escritas embaixo, para a soma ser conferível.
-            const temMotor = viewsRecorte > 0;
+            const temMotor = haMotor;
             const porLeitura = filtros.data === 'leitura';
             // O NÚMERO DO PERÍODO É O GANHO, NÃO O ACERVO (27/11/2026).
             //
@@ -1134,7 +1156,7 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                             ? <>contas da casa {nf(viewsCasa)} ({pecasComViews} de {nf(pecasBase.length)} peças publicadas na janela)</>
                             : <>contas da casa sem publicação medida no recorte</>}
                         </>
-                      : <>{linhas.length} publicações · {medidos.length} medidas{fMarca ? ' · esta marca não tem motor de vídeo — o dado dela vive nas redes' : ''}</>}
+                      : <>{linhas.length} publicações · {medidos.length} medidas{fMarca && !haMotor ? ' · esta marca não tem motor de vídeo — o dado dela vive nas redes' : fMarca && haMotor ? ' · o motor desta marca está em Vídeo & motores' : ''}</>}
                   </div>
                   {/* O ACERVO NÃO SOME, MUDA DE LUGAR. Ele é a outra pergunta — "quanto essas peças
                       já juntaram na vida" — e leva data, não período. Em cima fica o que entrou. */}
@@ -1189,7 +1211,14 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                   sub={chegando('publicacoes') ? 'medindo…' : soMotor ? FORA_DA_CASA : `no recorte · ${medidos.length} com engajamento medido`} glow={COR_SEC} />
                 <Kpi icon={<Sparkles className="w-4 h-4" />} label="engajamento redes" value={soMotor || medidos.length === 0 ? '—' : nf(engTotal)}
                   sub={soMotor ? FORA_DA_CASA : medidos.length === 0 ? 'engajamento não coletado nesta rede' : `média ${nf(Math.round(engMed))}/post`} glow={COR_OK} />
-                <Kpi icon={<Film className="w-4 h-4" />} label="views motores" value={temMotor ? nf(viewsRecorte) : '—'} sub={temMotor ? `${nf(pubsRecorte)} pubs · ${nf(engRecorte)} interações` : fMarca ? 'sem motor nesta marca' : 'sem views no recorte'} glow={COR_WARN} />
+                <Kpi icon={<Film className="w-4 h-4" />} label="views motores"
+                  value={!temMotor ? '—' : porLeitura && viewsRecorte === 0 && lidosRecorte > 0 ? '0' : nf(viewsRecorte)}
+                  sub={!temMotor ? (fMarca ? 'sem motor nesta marca' : 'sem motor no recorte')
+                    : porLeitura && viewsRecorte === 0 && lidosRecorte > 0
+                    ? `${nf(lidosRecorte)} posts lidos e nenhum rendeu view nova — medido, e deu zero`
+                    : porLeitura
+                    ? `${nf(lidosRecorte)} posts lidos · ${nf(engRecorte)} interações`
+                    : `${nf(pubsRecorte)} pubs · ${nf(engRecorte)} interações`} glow={COR_WARN} />
                 <Kpi icon={<Eye className="w-4 h-4" />}
                   label={porLeitura ? 'views que as peças da casa GANHARAM no período' : 'views acumuladas do que a casa publicou no período'}
                   value={pecasErro ? 'não medido' : chegando('pecas') ? '…' : soMotor || viewsCasa === 0 ? '—'
@@ -1365,12 +1394,16 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
               <section className="grid grid-cols-1 lg:grid-cols-3 gap-3 mb-6">
                 {mostrarPulso ? pulsoCards.map((pc) => (
                   <MotorCard key={pc.marca} titulo={`Pulso · ${pc.marca}`} cor={COR_SEC}
-                    headline={pc.views > 0 ? `${nf(pc.views)} views` : '—'}
+                    headline={pc.views > 0 ? `${nf(pc.views)} views`
+                      : filtros.data === 'leitura' && pc.lidos > 0 ? '0 views'
+                      : '—'}
                     sub={pc.views > 0
-                      ? `${filtros.data === 'leitura' ? 'GANHAS no recorte' : 'acumuladas das peças publicadas no recorte'} · acervo (vida toda): ${nf(pc.acervo)} · ${pc.pubs} publicações · ${nf(pc.eng)} interações · ${nf(pc.seguidores)} seguidores`
+                      ? `${filtros.data === 'leitura' ? `GANHAS no recorte · ${nf(pc.lidos)} posts lidos, ${nf(pc.movimento)} com movimento` : 'acumuladas das peças publicadas no recorte'} · acervo (vida toda): ${nf(pc.acervo)} · ${pc.pubs} publicações · ${nf(pc.eng)} interações · ${nf(pc.seguidores)} seguidores`
+                      : filtros.data === 'leitura' && pc.lidos > 0
+                      ? `${nf(pc.lidos)} posts LIDOS no recorte e nenhum rendeu view nova — foi medido, e deu zero · acervo (vida toda): ${nf(pc.acervo)} · ${pc.contas.length} ${pc.contas.length === 1 ? 'conta' : 'contas'} · ${nf(pc.seguidores)} seguidores`
                       : `sem leitura neste recorte · acervo (vida toda): ${nf(pc.acervo)} · ${pc.contas.length} ${pc.contas.length === 1 ? 'conta' : 'contas'} · ${nf(pc.seguidores)} seguidores`}
-                    serie={pc.serie} rotuloSerie="views/dia de publicação"
-                    plats={pc.plats}
+                    serie={pc.serie} rotuloSerie={filtros.data === 'leitura' ? 'views ganhas/dia' : 'views/dia de publicação'}
+                    plats={pc.plats} rotuloContagem={filtros.data === 'leitura' ? 'lidos' : 'pubs'}
                     sacada={pc.plats.length >= 2 && pc.plats[0].pubs >= 2
                       ? (() => { const top = [...pc.plats].sort((a, b) => b.vpp - a.vpp)[0]; return `melhor eficiência: ${platName(top.plat)} (${nf(Math.round(top.vpp))} views/pub)`; })()
                       : pc.contas.find((x) => x.observacao)?.observacao ?? undefined} />
@@ -1757,10 +1790,14 @@ function Spark({ serie, color }: { serie: number[]; color: string }) {
   );
 }
 
-function MotorCard({ titulo, cor, headline, sub, serie, rotuloSerie, plats, blogsDetalhe, sacada, aviso }: {
+// A COLUNA DO MEIO NÃO SE CHAMA SEMPRE "PUBS" (01/12/2026). Na régua de leitura ela conta posts
+// LIDOS, não publicados, e `views/pub` ali quer dizer views ganhas por post lido. Cabeçalho fixo
+// sobre número que muda de pergunta é como a tela mente sem errar nenhuma conta.
+function MotorCard({ titulo, cor, headline, sub, serie, rotuloSerie, plats, rotuloContagem = 'pubs', blogsDetalhe, sacada, aviso }: {
   titulo: string; cor: string; headline: string; sub: string;
   serie: [string, number][]; rotuloSerie: string;
   plats?: { plat: string; pubs: number; views: number; eng: number; vpp: number }[];
+  rotuloContagem?: string;
   blogsDetalhe?: { slug: string; leituras: number; sessoes: number }[];
   sacada?: string;
   aviso?: React.ReactNode;
@@ -1790,9 +1827,9 @@ function MotorCard({ titulo, cor, headline, sub, serie, rotuloSerie, plats, blog
           <thead>
             <tr className="text-muted border-b border-outline/15 font-mono text-[9px] uppercase tracking-wider">
               <th className="text-left font-normal py-1">plataforma</th>
-              <th className="text-right font-normal py-1">pubs</th>
+              <th className="text-right font-normal py-1">{rotuloContagem}</th>
               <th className="text-right font-normal py-1">views</th>
-              <th className="text-right font-normal py-1">views/pub</th>
+              <th className="text-right font-normal py-1">views/{rotuloContagem === 'lidos' ? 'lido' : 'pub'}</th>
               <th className="text-right font-normal py-1">interações</th>
             </tr>
           </thead>
