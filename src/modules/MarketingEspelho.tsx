@@ -18,6 +18,7 @@ import CentralDeFontes from './marketing/CentralDeFontes';
 import DesempenhoPorMarca from './marketing/DesempenhoPorMarca';
 import RankingDePecas from './marketing/RankingDePecas';
 import FatosPublicaveis, { type FatoMkt, type MedicaoFato } from './marketing/FatosPublicaveis';
+import { corDaRede, siglaDaRede } from '../lib/redes';
 import MktCrescimento, {
   Chip, RANGES, REDES, origemDaMarca, rotuloOrigem,
   type AbaRadar, type FiltrosMkt, type OrigemK,
@@ -929,7 +930,7 @@ const REDE_SELO: Record<string, { sigla: string; cor: string }> = {
 };
 
 function SeloRede({ k, label, on, onClick }: { k: string; label: string; on: boolean; onClick: () => void }) {
-  const s = REDE_SELO[k] ?? { sigla: k.slice(0, 2).toUpperCase(), cor: 'var(--color-muted)' };
+  const s = { sigla: siglaDaRede(k), cor: corDaRede(k) };
   return (
     <button onClick={onClick} title={label} aria-label={label} aria-pressed={on}
       className={'w-9 h-[30px] inline-flex items-center justify-center font-mono text-[11px] font-bold border transition-colors ' +

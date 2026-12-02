@@ -7,6 +7,7 @@ import MapaCobertura from '../components/MapaCobertura';
 import { espelhoMotores, espelhoMotoresEstado, type PolaPetitDia, type EstadoEspelho, type PulsoContaDia, type PulsoLeituraDia, type LimeLeituraDia, type PulsoSegDia, type PulsoConta, type LimelightDia, type LimePubDia, type BlogDia, type EspelhoBlogs } from '../lib/espelhoMotores';
 import { lerTudo, lerRpcTudo } from '../lib/paginar';
 import { chaveDaPeca, ganhoDosPontos, type LeituraDeDia } from '../lib/leituraPorPeca';
+import { corDaRede, CORES_TROCADAS_EM } from '../lib/redes';
 
 // RADAR 360 (2026-08-25) — o analytics social completo do grupo, aprovado em mock.
 // Decisão do dono: TODAS as redes, canais e marcas presentes na estrutura desde já;
@@ -953,9 +954,9 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
     return [...m.entries()].sort((a, b) => b[1] - a[1]);
   }, [pulsoPlats, limePlats, limeGanhoF, mostrarPulso, mostrarLime, limeSoPublicacao, filtros.data]); // eslint-disable-line react-hooks/exhaustive-deps
   const shareTot = Math.max(1, sharePlats.reduce((a, [, v]) => a + v, 0));
-  const PLAT_COR: Record<string, string> = {
-    facebook: '#3987e5', youtube: '#d95926', tiktok: '#199e70', kwai: '#c98500', instagram: '#d55181', linkedin: '#9085e9', x: 'var(--color-muted)',
-  };
+  // A cor da rede mora em lib/redes.ts desde 02/12 (regra 6 do padrão de painel). O mapa que vivia
+  // aqui dava a cada rede a cor da rede SEGUINTE em relação ao padrão da casa — ver o comentário
+  // de lib/redes.ts, e o aviso de troca que a legenda escreve.
 
   // Saúde: cobertura — toda conta cadastrada × existe censo recente?
   //
@@ -1167,15 +1168,25 @@ export default function MktCrescimento({ aba, filtros, recarga = 0 }: { aba: Aba
                       <div className="flex h-6 gap-0.5">
                         {share.map(([p, v]) => (
                           <div key={p} title={`${platName(p)} ${nf(v)} (${Math.round(v / shTot * 100)}%)`}
-                            style={{ width: `${(v / shTot * 100).toFixed(1)}%`, background: PLAT_COR[p] ?? COR_SEC, minWidth: 2 }} />
+                            style={{ width: `${(v / shTot * 100).toFixed(1)}%`, background: corDaRede(p), minWidth: 2 }} />
                         ))}
                       </div>
                       <div className="flex flex-wrap gap-x-4 gap-y-1 mt-2 text-[12px] text-on-surface-variant">
                         {share.map(([p, v]) => (
-                          <span key={p}><span className="inline-block w-2.5 h-2.5 mr-1.5 align-[-1px]" style={{ background: PLAT_COR[p] ?? COR_SEC }} />{platName(p)} {nf(v)}</span>
+                          <span key={p}><span className="inline-block w-2.5 h-2.5 mr-1.5 align-[-1px]" style={{ background: corDaRede(p) }} />{platName(p)} {nf(v)}</span>
                         ))}
                       </div>
                       <div className={lbl + ' mt-2'}>{temViews ? 'participação de views por plataforma · motores + contas da casa' : 'participação de engajamento por rede'}</div>
+                      {/* COR É RÓTULO, e este rótulo mudou. Até 02/12 cada tela da casa pintava as
+                          redes de um jeito, e aqui o azul era o Facebook. Trocar sem dizer faria
+                          toda leitura antiga virar mentira na memória de quem lê. */}
+                      <div className="mt-2 text-[11px] text-muted">
+                        as cores das redes mudaram em {CORES_TROCADAS_EM} para o padrão da casa:
+                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('instagram') }} /> Instagram,
+                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('facebook') }} /> Facebook,
+                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('youtube') }} /> YouTube,
+                        {' '}<span className="inline-block w-2 h-2 align-[0px]" style={{ background: corDaRede('tiktok') }} /> TikTok — antes o azul era o Facebook.
+                      </div>
                     </>
                   ) : <div className="text-sm text-muted py-3">sem publicações medidas neste recorte — se a marca é nova no censo, a curva nasce com os próximos dias.</div>}
                 </div>

@@ -70,6 +70,19 @@
   --color-eco-academy: #d97706;
   --color-eco-app: #94a3b8;
 
+  /* AS REDES (02/12/2026) — padrão de painel da casa, regra 6: cor fixa em toda a DIGIAI.
+     Escuro é o padrão deste app; o claro está mais abaixo, em [data-theme="light"].
+     Antes deste dia cada tela tinha a sua: o Radar usava estes mesmos quatro tons, cada um na rede
+     SEGUINTE, e os selos usavam as cores de marca das redes. Cor é rótulo — a tela avisa a troca. */
+  --rede-instagram: #3987e5;
+  --rede-facebook:  #d95926;
+  --rede-youtube:   #199e70;
+  --rede-tiktok:    #c98500;
+  --rede-kwai:      #d55181;
+  --rede-linkedin:  #9085e9;
+  --rede-x:         var(--color-muted);
+  --rede-pinterest: #c0444e;
+
   /* Tokens legados — módulos ainda não re-skinados continuam funcionando */
   --color-brand-primary: #2563EB;
   --color-brand-accent: #06B6D4;
@@ -86,6 +99,14 @@
    (bg-surface, text-on-surface, text-secondary, …) viram light juntas.
    ============================================================ */
 [data-theme="light"] {
+  --rede-instagram: #2a78d6;
+  --rede-facebook:  #eb6834;
+  --rede-youtube:   #1baf7a;
+  --rede-tiktok:    #eda100;
+  --rede-kwai:      #c8456f;
+  --rede-linkedin:  #6f63d4;
+  --rede-pinterest: #b03a44;
+
   --color-surface: #f8f9fa;
   --color-surface-lowest: #eef1f4;
   --color-surface-low: #ffffff;
