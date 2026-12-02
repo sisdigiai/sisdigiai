@@ -33,7 +33,13 @@ type Peca = LeituraDeDia & { marca: string | null };
 /** Quem PRODUZ a peça. Três grupos, um eixo só — ver ORIGENS em MktCrescimento. */
 const grupoDaMarca = (marca: string | null) =>
   marca === 'bastidores' || marca === 'bastidores2' ? 'cortes' : 'casa';
-type Conta = { marca: string | null; rede: string; alcance: number | null; interacoes: number | null };
+type Conta = {
+  marca: string | null; conta: string | null; rede: string; data: string;
+  alcance: number | null; interacoes: number | null;
+  /** GENTE ÚNICA, DA PRÓPRIA REDE (coluna do MKT, 02/12). Não se soma entre dias: cada linha já é a
+   *  janela de 28 dias terminando naquele dia. Medido hoje: Polá IG 263, igual à Meta. */
+  alcance_28d: number | null;
+};
 
 const n = (v: number) => v.toLocaleString('pt-BR');
 
@@ -151,7 +157,7 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
   useEffect(() => {
     setContas(null);
     lerTudo<Conta>((de, ate) => {
-      const base = supabase.from('v_mkt_conta_dia').select('marca, rede, alcance, interacoes');
+      const base = supabase.from('v_mkt_conta_dia').select('marca, conta, rede, data, alcance, interacoes, alcance_28d');
       const { q } = aplicar(base, recorte, { data: 'data', marca: 'marca', rede: 'rede' });
       return q.order('data').order('marca', { nullsFirst: false }).order('rede').range(de, ate);
     }).then(setContas).catch(() => setContas([]));
@@ -174,23 +180,42 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
   })();
 
   const linhas = (() => {
-    type Acc = { marca: string; rede: string; pecas: number; views: number; medidas: number; inter: number; comInter: number; alcance: number; comAlcance: number };
+    type Acc = { marca: string; rede: string; pecas: number; views: number; medidas: number; inter: number; comInter: number; alcance: number; comAlcance: number;
+      /** Gente única de 28 dias, por conta, do dia mais novo que cada conta tem no recorte. Entre
+       *  CONTAS da mesma marca ainda se soma, e isso é o que dá para fazer: a rede responde por
+       *  conta, não por marca. Entre DIAS nunca se soma. */
+      unico28: number | null; unico28Em: string | null };
     const m = new Map<string, Acc>();
     const chave = (marca: string, rede: string) => `${marca}\u0000${rede}`;
     for (const p of unicas) {
       const k = chave(p.marca ?? '(sem marca)', p.rede);
-      const a = m.get(k) ?? { marca: p.marca ?? '(sem marca)', rede: p.rede, pecas: 0, views: 0, medidas: 0, inter: 0, comInter: 0, alcance: 0, comAlcance: 0 };
+      const a = m.get(k) ?? { marca: p.marca ?? '(sem marca)', rede: p.rede, pecas: 0, views: 0, medidas: 0, inter: 0, comInter: 0, alcance: 0, comAlcance: 0, unico28: null, unico28Em: null };
       a.pecas += 1;
       if (p.views != null) { a.views += p.views; a.medidas += 1; }
       const i = (p.curtidas ?? 0) + (p.comentarios ?? 0) + (p.compartilhamentos ?? 0);
       if (p.curtidas != null || p.comentarios != null || p.compartilhamentos != null) { a.inter += i; a.comInter += 1; }
       m.set(k, a);
     }
+    // O ÚLTIMO DIA DE CADA CONTA, não o último da marca: contas diferentes podem ter sido lidas em
+    // dias diferentes, e pegar o dia mais novo da marca descartaria a conta que atrasou.
+    const ultimo28 = new Map<string, { v: number; dia: string }>();
     for (const c of contas ?? []) {
       const k = chave(c.marca ?? '(sem marca)', c.rede);
       const a = m.get(k);
       if (!a) continue;                                   // conta sem peça no recorte não inventa linha
       if (c.alcance != null) { a.alcance += c.alcance; a.comAlcance += 1; }
+      if (c.alcance_28d != null) {
+        const kc = `${k}\u0000${c.conta ?? ''}`;
+        const atual = ultimo28.get(kc);
+        if (!atual || c.data > atual.dia) ultimo28.set(kc, { v: c.alcance_28d, dia: c.data });
+      }
+    }
+    for (const [kc, u] of ultimo28) {
+      const k = kc.slice(0, kc.lastIndexOf('\u0000'));
+      const a = m.get(k);
+      if (!a) continue;
+      a.unico28 = (a.unico28 ?? 0) + u.v;
+      if (!a.unico28Em || u.dia > a.unico28Em) a.unico28Em = u.dia;
     }
     // Ordenar pela coluna que está na tela: na régua de leitura é o ganho, não o acervo. Tabela
     // ordenada por número que ela não mostra faz o leitor procurar um critério que não existe.
@@ -203,7 +228,8 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
 
   const total = linhas.reduce((a, l) => ({
     pecas: a.pecas + l.pecas, views: a.views + l.views, inter: a.inter + l.inter, alcance: a.alcance + l.alcance,
-  }), { pecas: 0, views: 0, inter: 0, alcance: 0 });
+    unico28: a.unico28 + (l.unico28 ?? 0),
+  }), { pecas: 0, views: 0, inter: 0, alcance: 0, unico28: 0 });
 
   // CADA LINHA NOS TRÊS GRUPOS (25/11/2026, desenho do dono). A pergunta que isto responde e a
   // tabela de baixo não: "desta rede, quanto é da casa, quanto é dos cortes, quanto é do Pulso".
@@ -329,7 +355,7 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                 <th className="px-4 py-1.5 text-right font-normal">acervo (vida toda)</th>
                 {/* Curtida e comentário TAMBÉM são acumulado de vida, e a coluna nunca disse isso. */}
                 <th className="px-4 py-1.5 text-right font-normal">interações {porPublicacao ? '' : '(acervo)'}</th>
-                <th className="px-4 py-1.5 text-right font-normal">alcance (soma dos dias)</th>
+                <th className="px-4 py-1.5 text-right font-normal">alcance · 28 dias da rede</th>
               </tr>
             </thead>
             <tbody>
@@ -363,7 +389,12 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                     {l.comInter === 0 ? <span className="text-muted">não medido</span> : n(l.inter)}
                   </td>
                   <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">
-                    {l.comAlcance === 0 ? <span className="text-muted">a rede não dá</span> : n(l.alcance)}
+                    {/* GENTE ÚNICA, e por isso NÃO obedece à barra: a rede responde 28 dias, e só.
+                        A soma dos dias saiu daqui — ela não é gente única nem é a janela escolhida,
+                        então não respondia pergunta nenhuma. Fica no title, para quem conferir. */}
+                    {l.comAlcance === 0 ? <span className="text-muted">a rede não dá</span>
+                      : l.unico28 == null ? <span className="text-muted" title={`soma dos dias no recorte: ${n(l.alcance)} — não é gente única`}>sem 28 dias</span>
+                      : <span title={`gente única nos 28 dias até ${l.unico28Em?.slice(8, 10)}/${l.unico28Em?.slice(5, 7)} · a soma dos dias no recorte daria ${n(l.alcance)}`}>{n(l.unico28)}</span>}
                   </td>
                 </tr>
               ))}
@@ -379,7 +410,9 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
                   {acervo == null ? '…' : n([...acervo.values()].reduce((a, v) => a + v, 0))}
                 </td>
                 <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{total.inter === 0 ? '—' : n(total.inter)}</td>
-                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant">{total.alcance === 0 ? '—' : n(total.alcance)}</td>
+                <td className="px-4 py-1.5 text-right tabular-nums text-on-surface-variant" title="gente única por conta, somada entre contas: a mesma pessoa pode seguir duas marcas da casa">
+                  {total.unico28 === 0 ? '—' : n(total.unico28)}
+                </td>
               </tr>
             </tbody>
           </table>
@@ -402,10 +435,14 @@ export default function DesempenhoPorMarca({ recorte, recarga = 0 }: { recorte: 
               marcas Meta entraram com a vida toda em 19 e 20/11 — na Polá IG davam 111.726 onde o ganho
               medido são 413. O acervo continua ao lado, na coluna dele, que não leva período.
             </>}
-            {' '}<strong className="text-on-surface">O alcance soma os dias</strong>, e a mesma pessoa pode
-            contar em mais de um dia: não é gente única no período. Medido em 02/12, Polá IG em 30 dias —
-            283 somando os dias contra <strong>263</strong> que a Meta dá para 28 dias. O número de janela
-            da própria rede está pedido ao MKT; enquanto não chega, leia esta coluna como ordem de grandeza.
+            {' '}<strong className="text-on-surface">O alcance é gente única de 28 dias, e não obedece à
+            barra</strong> — é a janela que a rede responde, vinda dela (`alcance_28d`, entregue pelo MKT
+            em 02/12), lida no dia mais novo de cada conta e somada só ENTRE CONTAS, nunca entre dias.
+            Até hoje esta coluna somava o alcance de cada dia, e a mesma pessoa contava várias vezes:
+            medido em 02/12, Lancaster IG dava <strong>13.539</strong> somando os dias contra
+            <strong> 7.853</strong> de gente única, e a Polá IG dava 283 contra os <strong>263</strong>
+            que a Meta mostra. Para janela diferente de 28 dias a rede não responde gente única, e
+            inventar a conta seria somar pessoas duas vezes de novo.
           </div>
         </>
       )}
