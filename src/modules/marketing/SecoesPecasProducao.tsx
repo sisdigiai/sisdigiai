@@ -22,6 +22,9 @@ import type { Controle, Estoque } from './Panorama';
 
 const n = (v: number | null | undefined) => (v == null ? '—' : v.toLocaleString('pt-BR'));
 const br = (d: string) => d.slice(8, 10) + '/' + d.slice(5, 7);
+/** Número quebrado em pt-BR: fôlego e ritmo são decimais e saíam com ponto na tela. */
+const dec = (v: number | null | undefined) =>
+  v == null ? '—' : v.toLocaleString('pt-BR', { maximumFractionDigits: 1 });
 const hhmm = (iso: string) => {
   const d = new Date(iso);
   return d.toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', day: '2-digit', month: '2-digit', hour: '2-digit', minute: '2-digit' });
@@ -306,8 +309,8 @@ export default function SecoesPecasProducao({
                   <span className="text-on-surface">Dá para continuar saindo?</span>{' '}
                   {estoque.dias_de_estoque == null
                     ? 'fôlego não medido — sem ritmo apurado, dividir fila por ritmo daria número inventado.'
-                    : <>fôlego de <strong>{estoque.dias_de_estoque} dias</strong> no ritmo medido
-                      {estoque.ritmo_medido != null && <> de {estoque.ritmo_medido} por dia</>}
+                    : <>fôlego de <strong>{dec(estoque.dias_de_estoque)} dias</strong> no ritmo medido
+                      {estoque.ritmo_medido != null && <> de {dec(estoque.ritmo_medido)} por dia</>}
                       , com {n(estoque.na_fila)} na fila
                       {estoque.artes_prontas != null && <> e {n(estoque.artes_prontas)} arte{estoque.artes_prontas === 1 ? '' : 's'} pronta{estoque.artes_prontas === 1 ? '' : 's'}</>}.</>}
                 </div>

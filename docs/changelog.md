@@ -2698,3 +2698,7 @@ Polá Petit hoje: 1.063 peças, nenhuma com ganho de 7 dias).
 atributo só passa a valer para todo post a partir de 07/12/2026.
 **Regra 10 nos canais do Pulso:** Peças fica vazia dizendo que o espelho deles entrega ganho por
 conta, não peça a peça — e a Produção deles sai da lousa da casa, pelas contas do canal.
+
+### Conserto: decimal em pt-BR
+Fôlego e ritmo saíam com ponto ("53.4 dias", "8.29 por dia") porque iam para a tela crus. Agora
+passam pelo formatador de pt-BR, com uma casa.
