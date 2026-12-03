@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react';
+import { Fragment, useEffect, useMemo, useState } from 'react';
 import { AlertTriangle, EyeOff } from 'lucide-react';
 import { supabase } from '../../lib/supabase';
 import { espelhoMotores, type PulsoContaDia, type PulsoLeituraDia } from '../../lib/espelhoMotores';
@@ -308,7 +308,8 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       {/* GRADE — um quadro por unidade, cada um na sua escala (regra 5). */}
       <div className="border border-outline/15 bg-surface-container">
         <div className="px-3 py-2 border-b border-outline/15 font-mono text-[10px] uppercase tracking-[0.18em] text-muted">
-          {quadros.length} quadros · cada um na sua escala · {janela}
+          {daCasa.length} quadros da casa + {quadros.length - daCasa.length} do Pulso, que não somam
+          com os de cima · cada um na sua escala · {janela}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
           {quadros.map((q, i) => {
@@ -325,11 +326,19 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
             const semFolego = q.fonte === 'rede' && q.folego == null && !parada;
             const emDia = !q.falhouHoje && !folegoRuim && !folegoAviso && !cego
               && !parada && !semFila && !semFolego && q.views != null;
+            // UM TRAÇO FINO NÃO SEGURA A SOMA (perguntado pelo dono em 03/12 vendo a tela: "11
+            // quadros, deveria estar todos somados em toda a casa, correto?"). A grade mostra duas
+            // fontes; o que separa precisa estar ESCRITO no lugar da emenda, não só no rodapé.
             return (
-              <div key={q.chave} className="border-t border-l border-outline/10 px-3 py-2.5 space-y-1.5 relative">
+              <Fragment key={q.chave}>
                 {primeiroDoPulso && (
-                  <div className="absolute -top-px left-0 right-0 border-t-2 border-outline/40" />
+                  <div className="col-span-full border-t-2 border-outline/40 bg-surface-high px-3 py-1.5 text-[11px] text-muted">
+                    <span className="text-on-surface">Daqui para baixo é outra fonte:</span> o espelho do
+                    Pulso, que conta o ganho das peças. <strong>Não soma com os de cima</strong> nem com a
+                    faixa — e por isso o Pulso não aparece lá.
+                  </div>
                 )}
+              <div className="border-t border-l border-outline/10 px-3 py-2.5 space-y-1.5 relative">
                 <div className="flex items-baseline gap-2">
                   <span className="text-on-surface text-[14px]">{q.nome}</span>
                   {q.fonte === 'pecas' && (
@@ -375,6 +384,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                   </div>
                 )}
               </div>
+              </Fragment>
             );
           })}
         </div>

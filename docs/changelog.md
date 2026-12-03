@@ -2607,3 +2607,12 @@ confundir. Medido hoje contra o banco (janela de 7 dias até 03/12): views 10.37
 87 leituras de dia sem número, 26 contas — a tela bate número a número com o banco.
 Também conferido: seguidores 3.664 (censo de 03/12) e saídas 344, que é a lousa **sem o Pulso**
 (a lousa inteira dá 377; os 33 restantes são do Pulso, que não entra na soma da casa).
+
+## 2026-12-03 — Marketing · a grade dizia "11 quadros" e convidava a somar os 11
+Pergunta do dono olhando a tela: *"11 quadros, deveria estar todos somados em toda a casa,
+correto?"* — **não, e a tela é que estava errada em deixar a dúvida de pé.** São 8 quadros da casa
+("a rede informa", leitura da própria conta) + 3 do Pulso ("as peças somaram", espelho de outro
+banco). Somar os 11 juntaria duas réguas. O que mudou: o cabeçalho passou a dizer
+"8 quadros da casa + 3 do Pulso, que não somam com os de cima"; e no lugar da emenda entrou uma
+faixa escrita, antes um traço fino sozinho. O rodapé já explicava — mas embaixo de tudo, depois
+do leitor já ter somado. Conta não mudou: a faixa continua medindo só a casa, e bate com o banco.
