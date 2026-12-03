@@ -2702,3 +2702,16 @@ conta, não peça a peça — e a Produção deles sai da lousa da casa, pelas c
 ### Conserto: decimal em pt-BR
 Fôlego e ritmo saíam com ponto ("53.4 dias", "8.29 por dia") porque iam para a tela crus. Agora
 passam pelo formatador de pt-BR, com uma casa.
+
+### 21h30 — o MKT ligou o TikTok e uma frase minha ficou falsa em três horas
+Às 19h a faixa dizia, com todas as letras, que "o TikTok é medido por peça desde 17/11 e esse
+número ainda não vira leitura da conta — está na fila do MKT". Às 21h20 o MKT publicou a leitura
+por conta, com o "pode" do dono. Conferido aqui: `v_mkt_conta_dia` tem **86 leituras de TikTok, 7
+contas, 15/11 a 02/12, 6.440 views**. A casa passou de 23 para **30 de 31 contas com número** no
+recorte de 30 dias, e a faixa subiu sozinha para 43 de 44 (views 192.479), porque tudo ali é
+derivado do dado.
+O que **não** era derivado era aquela frase, e ela envelheceu em três horas: avisava o número
+certo (1 conta) com o motivo errado. Trocada por uma que vale para qualquer buraco e não nomeia
+rede nem data — **"conta cega não é conta parada: ela publica e ninguém mede"**. Fica só o YouTube
+da Mello, que é conta do Limelight e não tem credencial no MKT.
+Também corrigida a concordância no singular ("1 conta … não dá número").

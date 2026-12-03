@@ -434,9 +434,10 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
             <div className="text-warning">
               <span className="text-on-surface">Buraco de medição, não atraso:</span>{' '}
               {faixa.cegas.map(([rede, q]) => `${q} conta${q > 1 ? 's' : ''} de ${rede}`).join(' e ')}{' '}
-              não dão número por conta em nenhum dia desta janela. O TikTok é medido por peça desde
-              17/11 e esse número ainda não vira leitura da conta — está na fila do MKT (03/12). Enquanto
-              isso, o total acima é o que a casa <strong>consegue contar</strong>, não tudo que a casa fez.
+              {faixa.totalCegas > 1 ? 'não dão' : 'não dá'} número por conta em nenhum dia desta
+              janela. Conta cega não é conta parada: ela publica e ninguém mede — o que sai dela
+              aparece em "saídas" e nunca em "views". Enquanto estiver assim, o total acima é o que a
+              casa <strong>consegue contar</strong>, não tudo que a casa fez.
             </div>
           )}
         </div>
