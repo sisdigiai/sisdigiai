@@ -2734,3 +2734,12 @@ Segundo defeito, encontrado no mesmo exame e **não** reportado por ninguém: co
 mostrava **1.472 views** e logo abaixo **"— a rede informa + 1.472 as peças somaram"**. O total
 lia o `null` da casa como zero, então **o Pulso assinava sozinho como "toda a casa"**. O rótulo
 passou a dizer qual parte respondeu: *"views no período · só o Pulso"*.
+
+### 22h25 — o mesmo buraco contado duas vezes na mesma frase
+Visto na tela depois do conserto acima, não reportado por ninguém: o cartão da marca escrevia
+**"4 contas esperando a rede fechar o dia · 4 dias no prazo da rede"** — são as **mesmas 4 linhas**,
+somadas duas vezes numa frase de nove palavras. E "dias" estava errado de qualquer modo: a janela
+tinha **1 dia** e 4 contas, então 4 é contagem de **leitura** (conta × dia), nunca de dia.
+Agora "no prazo da rede" conta só o atraso de quem **já dá número** (`leiturasNoPrazo`), e o nome
+é "leitura", não "dia". As três contagens do rodapé passaram a ser disjuntas: conta esperando ·
+leitura atrasada · conta cega.

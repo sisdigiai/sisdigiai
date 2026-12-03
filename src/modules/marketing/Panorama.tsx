@@ -115,6 +115,8 @@ export type Quadro = {
   // O MESMO defeito da faixa acontecia aqui: "61 leituras de dia sem número" juntava o prazo da
   // rede com conta que nunca dá número, e o cartão parecia falha de coleta onde falta coletor.
   semNumeroCega: number; contasCegas: number; contasAguardando: number;
+  // leituras (conta × dia) sem número de contas que JÁ dão número — atraso de verdade.
+  leiturasNoPrazo: number;
 };
 
 type Classe = 'numero' | 'cega' | 'aguardando';
@@ -248,7 +250,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         views: null, serie: [], diasSemNumero: 0, saiu7d: null, naFila: null, folego: null,
         falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
         inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
-        contasAguardando: 0,
+        contasAguardando: 0, leiturasNoPrazo: 0,
       };
       if (l.views != null) q.views = (q.views ?? 0) + l.views;
       else q.diasSemNumero += 1;
@@ -280,8 +282,9 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       q.contas = cl.contas;
       q.contasCegas = cl.cegas;
       q.contasAguardando = cl.aguardando;
-      q.semNumeroCega = daMarca.filter(
-        (l) => cl.classe.get(`${l.marca}\u0000${l.conta}\u0000${l.rede}`) === 'cega').length;
+      const cls = (l: ContaDia) => cl.classe.get(`${l.marca}\u0000${l.conta}\u0000${l.rede}`);
+      q.semNumeroCega = daMarca.filter((l) => cls(l) === 'cega').length;
+      q.leiturasNoPrazo = daMarca.filter((l) => l.views == null && cls(l) === 'numero').length;
       const doControle = controle.filter((c) => c.marca === marca && (!recorte.rede || c.rede === recorte.rede));
       if (doControle.length) {
         q.saiu7d = doControle.reduce((s, c) => s + (c.publicadas_7d ?? 0), 0);
@@ -310,7 +313,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           views: null, serie: [], diasSemNumero: 0, saiu7d: null, naFila: null, folego: null,
           falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
           inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
-        contasAguardando: 0,
+        contasAguardando: 0, leiturasNoPrazo: 0,
         };
         if (l.views != null) q.views = (q.views ?? 0) + l.views;
         q.inter = (q.inter ?? 0) + (l.likes ?? 0) + (l.comentarios ?? 0) + (l.shares ?? 0);
@@ -583,13 +586,12 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                     <span>
                       {q.contasAguardando > 0 && (
                         <>{q.contasAguardando} conta{q.contasAguardando > 1 ? 's' : ''} esperando a
-                          rede fechar o dia{(q.diasSemNumero - q.semNumeroCega > 0 || q.contasCegas > 0) && ' · '}</>
+                          rede fechar o dia{(q.leiturasNoPrazo > 0 || q.contasCegas > 0) && ' · '}</>
                       )}
-                      {q.diasSemNumero - q.semNumeroCega > 0 && (
-                        <>{q.diasSemNumero - q.semNumeroCega} dia
-                          {q.diasSemNumero - q.semNumeroCega > 1 ? 's' : ''} no prazo da rede</>
+                      {q.leiturasNoPrazo > 0 && (
+                        <>{q.leiturasNoPrazo} leitura{q.leiturasNoPrazo > 1 ? 's' : ''} no prazo da rede</>
                       )}
-                      {q.diasSemNumero - q.semNumeroCega > 0 && q.contasCegas > 0 && ' · '}
+                      {q.leiturasNoPrazo > 0 && q.contasCegas > 0 && ' · '}
                       {q.contasCegas > 0 && (
                         <span className="text-warning">
                           {q.contasCegas} conta{q.contasCegas > 1 ? 's' : ''} sem número nenhum
