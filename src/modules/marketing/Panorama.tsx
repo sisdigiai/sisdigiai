@@ -33,13 +33,16 @@ export type ContaDia = {
   alcance: number | null; alcance_28d: number | null;
   visitas_perfil: number | null; seguidores_novos: number | null;
 };
-type Controle = {
+export type Controle = {
   marca: string; rede: string; publicadas_7d: number; na_fila: number;
   falhou_hoje: boolean | null; dias_sem_sair: number | null;
+  // Só a seção Produção usa: "sai hoje" e "quando sai de novo".
+  publicadas_hoje: number | null; proxima_saida: string | null; ultima_saida: string | null;
 };
-type Estoque = {
+export type Estoque = {
   marca: string; marca_nome: string | null; dias_de_estoque: number | null; na_fila: number;
   publicadas_7d: number; tem_movimento: boolean | null;
+  artes_prontas: number | null; ritmo_medido: number | null;
 };
 
 const n = (v: number | null | undefined) =>
@@ -142,9 +145,9 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       const [c, ct, es] = await Promise.all([
         q,
         supabase.from('v_mkt_controle_marca_rede')
-          .select('marca, rede, publicadas_7d, na_fila, falhou_hoje, dias_sem_sair'),
+          .select('marca, rede, publicadas_7d, na_fila, falhou_hoje, dias_sem_sair, publicadas_hoje, proxima_saida, ultima_saida'),
         supabase.from('v_mkt_estoque_marca')
-          .select('marca, marca_nome, dias_de_estoque, na_fila, publicadas_7d, tem_movimento'),
+          .select('marca, marca_nome, dias_de_estoque, na_fila, publicadas_7d, tem_movimento, artes_prontas, ritmo_medido'),
       ]);
       if (!vivo) return;
       const ruim = c.error ?? ct.error ?? es.error;
@@ -563,6 +566,9 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           quadro={quadros.find((q) => q.chave === aberto)!}
           casa={casa ?? []}
           pulsoLeituras={pulsoLeituras ?? []}
+          recorte={recorte}
+          controle={controle ?? []}
+          estoque={estoque ?? []}
           dias={quadros.find((q) => q.chave === aberto)!.fonte === 'pecas' ? diasPulso : dias}
           onFechar={() => setAberto(null)}
         />

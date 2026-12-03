@@ -1,7 +1,9 @@
 import { X } from 'lucide-react';
 import { corDaRede } from '../../lib/redes';
 import type { PulsoLeituraDia } from '../../lib/espelhoMotores';
-import type { ContaDia, Quadro } from './Panorama';
+import type { Recorte } from '../../lib/recorte';
+import type { ContaDia, Controle, Estoque, Quadro } from './Panorama';
+import SecoesPecasProducao from './SecoesPecasProducao';
 
 // AS SEÇÕES "AUDIÊNCIA" E "CONFIANÇA" DO PADRÃO DE PAINEL (03/12/2026, "pode fazer a etapa 2" do
 // dono no canal do app). Padrão: `Cockpit/design_system/padrao-painel.md`, seção 2.
@@ -60,10 +62,15 @@ type Props = {
   casa: ContaDia[];
   pulsoLeituras: PulsoLeituraDia[];
   dias: string[];
+  recorte: Recorte;
+  controle: Controle[];
+  estoque: Estoque[];
   onFechar: () => void;
 };
 
-export default function DetalheQuadro({ quadro, casa, pulsoLeituras, dias, onFechar }: Props) {
+export default function DetalheQuadro({
+  quadro, casa, pulsoLeituras, dias, recorte, controle, estoque, onFechar,
+}: Props) {
   const doPulso = quadro.fonte === 'pecas';
   const marca = doPulso ? quadro.chave.replace(/^pulso:/, '') : quadro.chave;
 
@@ -297,6 +304,16 @@ export default function DetalheQuadro({ quadro, casa, pulsoLeituras, dias, onFec
           nenhum não está atrasada: está fora de toda soma desta página.
         </div>
       </div>
+
+      <SecoesPecasProducao
+        marca={marca}
+        nome={quadro.nome}
+        doPulso={doPulso}
+        contasDoPulso={[...new Set(unidades.map((u) => u.conta))]}
+        recorte={recorte}
+        controle={controle}
+        estoque={estoque.find((e) => e.marca === marca) ?? null}
+      />
     </div>
   );
 }

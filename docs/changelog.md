@@ -2678,3 +2678,23 @@ seção diz **quem entrega**, em vez de sumir (regra 10).
 Vi no ar e não cabe junto — numa janela de 30 dias, quem começou em 18/11 não tem 29 dias com
 número. Causa: a consulta de `v_mkt_conta_dia` não pede ordem, e eu tratei "a primeira linha da
 lista" como "o dia mais antigo". As duas seções agora ordenam por data antes de ler a ponta.
+
+## 2026-12-03 — Marketing · etapas 3 e 4 do padrão: Peças e Produção
+"Pode fazer as etapas de peças e produção" do dono. O detalhe do quadro passou a ter as quatro
+seções do padrão (§2):
+- **Peças — "qual peça rendeu, e que tipo repetir?"**: as 8 peças com maior **ganho de 7 dias**
+  (`v_mkt_resultado_peca`), com rede, quando saiu, engajamento de 7 dias e, ao lado, o **total de
+  vida** da peça — para a diferença entre as duas colunas ficar visível. Ordenar pelo total faria
+  peça velha ganhar sempre.
+- **Produção — "sai hoje, e dá para continuar saindo?"**: por rede, publicadas hoje e em 7 dias,
+  fila, próxima saída e estado, mais fôlego e pontualidade do recorte.
+
+**Regra 12 em letra grande:** toda soma de ganho diz quantas peças ficaram de fora. Medido hoje: a
+Lancaster tem **1.334 peças no recorte de 30 dias e só 132 com ganho de 7 dias medido** — as 1.202
+restantes aparecem escritas em aviso, porque um "top 8" calado faria parecer retrato de todas.
+**Regra 15:** abaixo de 8 peças com ganho a seção diz "pouco dado" e não ranqueia (é o caso da
+Polá Petit hoje: 1.063 peças, nenhuma com ganho de 7 dias).
+**Regra 14:** a seção escreve quantas peças têm tema gravado (Lancaster: 100 de 1.334) e que o
+atributo só passa a valer para todo post a partir de 07/12/2026.
+**Regra 10 nos canais do Pulso:** Peças fica vazia dizendo que o espelho deles entrega ganho por
+conta, não peça a peça — e a Produção deles sai da lousa da casa, pelas contas do canal.
