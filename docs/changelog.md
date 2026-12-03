@@ -2645,3 +2645,14 @@ Cada quadro dizia "61 leituras de dia sem número" — número que juntava o pra
 conta que nunca dá número. Agora diz as duas coisas separadas: "N dias no prazo da rede · M contas
 sem número nenhum", a segunda em cor de aviso. A faixa e o cartão passaram a contar a mesma coisa
 com o mesmo nome.
+
+## 2026-12-03 — Marketing · "Bastidores do Pulso" dizia parada com 39 peças na fila
+Achado do Orquestrador Geral (19h36). O selo "parada" exige 0 saídas **e** 0 na fila; nos quadros do
+Pulso a fila ficava nula porque o espelho deles não publica fila, e nulo virava zero no teste.
+A fila existe na **lousa da casa** (`v_lousa`), separada por conta, e os handles do espelho são os
+mesmos da lousa — conferido hoje: `pulsohistorias`, `cortespulsohistorias`,
+`bastidorespulsohistorias` + `bastidorespulsohis`. Passei a casar **por conta**, nunca por nome de
+marca, e a respeitar o filtro de rede. Medido: 38 agendados + 99 planejados na marca `pulso`, dos
+quais 39 são do canal Bastidores — o que dizia "parada".
+O cartão do Pulso agora escreve "(lousa da casa)" ao lado da fila, porque é fonte diferente da do
+resto do quadro.

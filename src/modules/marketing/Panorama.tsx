@@ -116,6 +116,11 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
   const [pulsoLeituras, setPulsoLeituras] = useState<PulsoLeituraDia[] | null>(null);
   const [pulsoPubs, setPulsoPubs] = useState<PulsoContaDia[] | null>(null);
   const [pulsoSeg, setPulsoSeg] = useState<PulsoSegDia[] | null>(null);
+  // A FILA DO PULSO NÃO VEM DO ESPELHO DELE, VEM DA LOUSA DA CASA (Geral, 03/12 19h36): o quadro
+  // "Bastidores do Pulso" dizia "parada" com 39 peças agendadas/planejadas, porque o espelho não
+  // publica fila e `naFila` ficava nulo. `v_lousa` separa por CONTA, e os handles do espelho são os
+  // mesmos da lousa (conferido 03/12) — então o casamento é por conta, nunca por nome de marca.
+  const [filaPulso, setFilaPulso] = useState<Array<{ conta: string | null; rede: string | null }> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
   useEffect(() => {
@@ -141,13 +146,16 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       setEstoque((es.data ?? []) as Estoque[]);
       // O Pulso só é lido quando o recorte o inclui — espelho é chamada a outro banco.
       if (recorte.origem === '' || recorte.origem === 'pulso') {
-        const [lt, pb, sg] = await Promise.all([
+        const [lt, pb, sg, fl] = await Promise.all([
           espelhoMotores.pulsoLeiturasDias(), espelhoMotores.pulsoContasDias(),
           espelhoMotores.pulsoSeguidoresDias(),
+          supabase.from('v_lousa').select('conta, rede').eq('marca', 'pulso')
+            .in('estado', ['agendado', 'planejado']),
         ]);
         if (!vivo) return;
         setPulsoLeituras(lt); setPulsoPubs(pb); setPulsoSeg(sg);
-      } else { setPulsoLeituras([]); setPulsoPubs([]); setPulsoSeg([]); }
+        setFilaPulso(fl.error ? [] : (fl.data ?? []));
+      } else { setPulsoLeituras([]); setPulsoPubs([]); setPulsoSeg([]); setFilaPulso([]); }
     })();
     return () => { vivo = false; };
   }, [recorte.de, recorte.ate, recorte.rede, recorte.origem, recarga]);
@@ -255,6 +263,11 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           .reduce((s, p) => s + (p.publicacoes ?? 0), 0);
         q.contas = new Set((pulsoLeituras ?? []).filter((l) => l.marca === marca && dentro(l.dia))
           .map((l) => `${l.conta}\u0000${l.plataforma}`)).size;
+        const handles = new Set((pulsoLeituras ?? []).filter((l) => l.marca === marca)
+          .map((l) => l.conta));
+        q.naFila = (filaPulso ?? [])
+          .filter((f) => f.conta && handles.has(f.conta)
+            && (!recorte.rede || f.rede === recorte.rede)).length;
         const seg = (pulsoSeg ?? []).filter((x) => x.marca === marca && x.seguidores != null);
         q.segDia = seg.length ? seg.map((x) => x.dia).sort().slice(-1)[0] : null;
         if (q.segDia) q.seg = seg.filter((x) => x.dia === q.segDia).reduce((t, x) => t + (x.seguidores ?? 0), 0);
@@ -267,7 +280,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     // atrás de uma linha que diz que não se compara com o de cima.
     const porViews = (a: Quadro, b: Quadro) => (b.views ?? -1) - (a.views ?? -1);
     return [...[...daCasa.values()].sort(porViews), ...[...doPulso.values()].sort(porViews)];
-  }, [casa, controle, estoque, pulsoLeituras, pulsoPubs, pulsoSeg, dias, recorte]);
+  }, [casa, controle, estoque, pulsoLeituras, pulsoPubs, pulsoSeg, filaPulso, dias, recorte]);
 
   const daCasa = quadros.filter((q) => q.fonte === 'rede');
   const doPulso = quadros.filter((q) => q.fonte === 'pecas');
@@ -478,7 +491,8 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                   ) : (
                     <><span className="text-on-surface">{q.saiu7d}</span> saídas em 7 dias
                       {q.naFila != null
-                        ? <> · <span className="text-on-surface">{q.naFila}</span> na fila</>
+                        ? <> · <span className="text-on-surface">{q.naFila}</span> na fila
+                          {q.fonte === 'pecas' && <span className="text-muted"> (lousa da casa)</span>}</>
                         : <span className="text-muted"> · fila não informada pelo espelho</span>}
                     </>
                   )}
