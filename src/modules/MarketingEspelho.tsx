@@ -16,6 +16,7 @@ import ResultadoDeNegocio from './marketing/ResultadoDeNegocio';
 import PlacarDeDecisao from './marketing/PlacarDeDecisao';
 import CentralDeFontes from './marketing/CentralDeFontes';
 import DesempenhoPorMarca from './marketing/DesempenhoPorMarca';
+import Panorama from './marketing/Panorama';
 import RankingDePecas from './marketing/RankingDePecas';
 import FatosPublicaveis, { type FatoMkt, type MedicaoFato } from './marketing/FatosPublicaveis';
 import { corDaRede, siglaDaRede, CORES_TROCADAS_EM } from '../lib/redes';
@@ -94,7 +95,12 @@ function relativo(iso: string | null): string {
 //   · CONFERIR — de onde o número veio, e se dá para confiar nele.
 //
 // E a leitura carrega POR ABA: ver `GRUPOS_DA_ABA` abaixo e o mesmo desenho dentro do Radar.
+// A ABA "MARCAS" É A PRIMEIRA DESDE 03/12/2026 — a faixa e a grade do padrão de painel da casa
+// (`Cockpit/design_system/padrao-painel.md`, "pode montar" do dono no canal do app). Ela não
+// substituiu nada ainda: as outras onze continuam onde estavam, e a tabela "onde foi parar cada
+// bloco" sai com a etapa que mexer nelas (regra 8 — nada some sem estar escrito).
 const DECIDIR = [
+  ['marcas', 'Marcas'],
   ['hoje', 'Hoje'], ['resultado', 'Resultado'], ['funciona', 'O que funciona'],
   ['folego', 'Fôlego'], ['publicacoes', 'Publicações'],
 ] as const;
@@ -326,6 +332,7 @@ export default function MarketingEspelho({ abaInicial = 'hoje' }: { abaInicial?:
 
   // Quem cada aba precisa. Aba que não aparece aqui tem filhas que leem sozinhas.
   const GRUPOS_DA_ABA: Record<AbaMkt, string[]> = {
+    marcas: [],      // o Panorama lê o que mostra, sozinho
     hoje: [],
     resultado: ['base'],
     funciona: [],
@@ -566,6 +573,8 @@ export default function MarketingEspelho({ abaInicial = 'hoje' }: { abaInicial?:
 
         {/* HOJE — "o que está acontecendo, e sai hoje?". O tamanho do alcance no recorte vem do
             Radar; a agenda e a pontualidade do dia, do motor do MKT. */}
+        {aba === 'marcas' && <Panorama recorte={recorte} recarga={recarga} />}
+
         {aba === 'hoje' && (
           <div className="space-y-6">
             <MktCrescimento aba="visao" filtros={filtros} recarga={recarga} />
