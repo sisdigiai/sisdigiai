@@ -2598,3 +2598,12 @@ Pedidos do dono pelo Geral, depois de abrir a `#/lousa` em produção. Todos na 
   agendados vencidos). Diagnóstico do portão 3: a esteira nunca teve motor (sem
   cron, sem edge function; o app só lê a view). Parou porque o humano parou. O
   plano dos 259 substitui o lote; reversível por `notes like '%[05/09 pulado]%'`.
+
+## 2026-12-03 — Marketing · a etiqueta das interações dizia a fonte errada
+Na faixa "Toda a casa", o número de **interações** dizia vir do "acervo de vida das peças".
+Não vem: sai de `v_mkt_conta_dia`, a mesma leitura das views, e é **ganho do dia** somado na janela.
+A conta sempre esteve certa — errado era o nome da fonte, que é justamente o que a casa não deixa
+confundir. Medido hoje contra o banco (janela de 7 dias até 03/12): views 10.372, interações 336,
+87 leituras de dia sem número, 26 contas — a tela bate número a número com o banco.
+Também conferido: seguidores 3.664 (censo de 03/12) e saídas 344, que é a lousa **sem o Pulso**
+(a lousa inteira dá 377; os 33 restantes são do Pulso, que não entra na soma da casa).

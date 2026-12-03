@@ -270,7 +270,10 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         <div className="grid grid-cols-2 md:grid-cols-5 divide-x divide-outline/10">
           {[
             { v: n(faixa.views), r: 'views no período', f: 'a rede informa · v_mkt_conta_dia' },
-            { v: n(faixa.inter), r: 'interações no período', f: 'a rede informa · acervo de vida das peças' },
+            {
+              v: n(faixa.inter), r: 'interações no período',
+              f: 'a rede informa · v_mkt_conta_dia — a mesma leitura das views, ganho do dia',
+            },
             {
               v: n(faixa.saiu7d), r: 'saídas em 7 dias',
               f: 'a lousa, por marca × rede — a mesma peça em duas redes conta duas saídas',
