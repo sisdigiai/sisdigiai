@@ -2752,3 +2752,22 @@ número — logo não havia dia fechado para comparar e ela caía em "aguardando
 O prazo da rede é da **casa**, não da marca. Agora o `fechou` é calculado uma vez sobre todas as
 marcas do recorte e desce para os cartões. É a mesma lição da faixa somada, de hoje à tarde: duas
 contas do mesmo fato em lugares diferentes divergem calado.
+
+### 23h20 — a casa ganhou a segunda régua, e ela responde "hoje"
+No ar a `public.v_mkt_views_marca_rede_dia` (MKT, migration 20261203_07): 1 linha por marca × rede
+× data, já sem o que o Pulso mediu. **Conferida antes de ligar:** `security_invoker`, lida como
+`authenticated`, **472 linhas em 30 dias**, zero grupo repetido, e bate com a view por peça **nos
+193 grupos** dos últimos 7 dias (25.348 = 25.348).
+
+**As duas réguas da casa estão longe uma da outra, e é por isso que não se somam.** Medido em 30
+dias: **31.347 pelas peças contra 68.879 pela rede**, e a Lancaster **23.960 contra 56.629** — menos
+da metade. Nas interações inverte: **4.829 pelas peças contra 2.332 pela rede**. Uma conta o que a
+*conta* ganhou, inclusive peça velha e peça que ninguém mede; a outra, só o ganho das peças que o
+medidor acompanha. Então cada quadro da casa passou a mostrar as duas, com nome, e a faixa ganhou
+uma linha própria — nunca somada com os cinco números de cima.
+O ganho prático: a régua das peças **responde o dia de hoje**, que a régua da rede só fecha amanhã.
+Com o filtro "hoje" a casa deixa de ser só "—".
+
+Correção de rota no mesmo turno: eu havia escrito a comparação das duas réguas **com os números de
+hoje chumbados na frase** — o mesmo erro das 19h, que envelheceria em um dia e já estaria errado num
+recorte de 7 dias. A comparação agora sai do próprio recorte.

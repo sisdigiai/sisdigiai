@@ -39,6 +39,21 @@ export type Controle = {
   // Só a seção Produção usa: "sai hoje" e "quando sai de novo".
   publicadas_hoje: number | null; proxima_saida: string | null; ultima_saida: string | null;
 };
+/** A SEGUNDA RÉGUA DA CASA, de `v_mkt_views_marca_rede_dia` (MKT, 03/12, migration 20261203_07).
+ *  É o ganho das PEÇAS, a mesma régua do espelho do Pulso — e **não** é a mesma coisa que
+ *  "a rede informa" de `v_mkt_conta_dia`. Medido em 30 dias, a casa inteira: 31.347 pelas peças
+ *  contra 68.879 pela rede, e a Lancaster 23.960 contra 56.629 — menos da metade. Nas interações
+ *  inverte: 4.829 pelas peças contra 2.332 pela rede. Uma conta o que a CONTA ganhou (inclusive
+ *  peça velha e peça que ninguém mede); a outra, só o ganho das peças que o medidor acompanha.
+ *  Por isso as duas aparecem com nome, e **nunca** entram na mesma soma. Esta existe porque a
+ *  régua da rede não responde "hoje": ela só fecha o dia no prazo da rede. */
+export type PecaDia = {
+  marca: string; rede: string; data: string;
+  views_dia: number | null; interacoes_dia: number | null;
+  pecas_lidas: number | null; pecas_com_numero: number | null;
+  lido_em: string | null; parcial: boolean | null;
+};
+
 export type Estoque = {
   marca: string; marca_nome: string | null; dias_de_estoque: number | null; na_fila: number;
   publicadas_7d: number; tem_movimento: boolean | null;
@@ -50,6 +65,12 @@ const n = (v: number | null | undefined) =>
 
 /** AAAA-MM-DD do banco em dia/mês, sem passar por Date — `new Date('2026-12-03')` é UTC e volta um dia. */
 const br = (d: string) => d.slice(8, 10) + '/' + d.slice(5, 7);
+
+/** HHhMM em Brasília a partir do timestamptz do banco. A leitura mais nova é a resposta a
+ *  "este número é de quando?" num dia que ainda não fechou. */
+const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {
+  timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit',
+}).replace(':', 'h');
 
 /** Nome de marca que o banco guarda em código. O nome bonito vem do estoque quando existe. */
 const NOME_CURTO: Record<string, string> = {
@@ -115,6 +136,8 @@ export type Quadro = {
   // O MESMO defeito da faixa acontecia aqui: "61 leituras de dia sem número" juntava o prazo da
   // rede com conta que nunca dá número, e o cartão parecia falha de coleta onde falta coletor.
   semNumeroCega: number; contasCegas: number; contasAguardando: number;
+  // a segunda régua: ganho das peças no mesmo recorte, com a hora da leitura mais nova.
+  pecasViews: number | null; pecasInter: number | null; pecasAte: string | null;
   // leituras (conta × dia) sem número de contas que JÁ dão número — atraso de verdade.
   leiturasNoPrazo: number;
 };
@@ -188,6 +211,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
   // publica fila e `naFila` ficava nulo. `v_lousa` separa por CONTA, e os handles do espelho são os
   // mesmos da lousa (conferido 03/12) — então o casamento é por conta, nunca por nome de marca.
   const [filaPulso, setFilaPulso] = useState<Array<{ conta: string | null; rede: string | null }> | null>(null);
+  const [pecasCasa, setPecasCasa] = useState<PecaDia[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
   // O detalhe abre ao clicar num quadro (padrão de painel, seção 1). Guarda a CHAVE, não o objeto:
   // os quadros são recalculados a cada recorte e um objeto guardado ficaria velho em silêncio.
@@ -201,12 +225,18 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       if (recorte.de) q = q.gte('data', recorte.de);
       if (recorte.ate) q = q.lte('data', recorte.ate);
       if (recorte.rede) q = q.eq('rede', recorte.rede);
-      const [c, ct, es] = await Promise.all([
+      let qp = supabase.from('v_mkt_views_marca_rede_dia')
+        .select('marca, rede, data, views_dia, interacoes_dia, pecas_lidas, pecas_com_numero, lido_em, parcial');
+      if (recorte.de) qp = qp.gte('data', recorte.de);
+      if (recorte.ate) qp = qp.lte('data', recorte.ate);
+      if (recorte.rede) qp = qp.eq('rede', recorte.rede);
+      const [c, ct, es, pc] = await Promise.all([
         q,
         supabase.from('v_mkt_controle_marca_rede')
           .select('marca, rede, publicadas_7d, na_fila, falhou_hoje, dias_sem_sair, publicadas_hoje, proxima_saida, ultima_saida'),
         supabase.from('v_mkt_estoque_marca')
           .select('marca, marca_nome, dias_de_estoque, na_fila, publicadas_7d, tem_movimento, artes_prontas, ritmo_medido'),
+        qp,
       ]);
       if (!vivo) return;
       const ruim = c.error ?? ct.error ?? es.error;
@@ -214,6 +244,8 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       setCasa((c.data ?? []) as ContaDia[]);
       setControle((ct.data ?? []) as Controle[]);
       setEstoque((es.data ?? []) as Estoque[]);
+      // A régua das peças não derruba a página se faltar: fica vazia e a tela segue com a da rede.
+      setPecasCasa(pc.error ? [] : ((pc.data ?? []) as PecaDia[]));
       // O Pulso só é lido quando o recorte o inclui — espelho é chamada a outro banco.
       if (recorte.origem === '' || recorte.origem === 'pulso') {
         const [lt, pb, sg, fl] = await Promise.all([
@@ -257,6 +289,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
         inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
         contasAguardando: 0, leiturasNoPrazo: 0,
+        pecasViews: null, pecasInter: null, pecasAte: null,
       };
       if (l.views != null) q.views = (q.views ?? 0) + l.views;
       else q.diasSemNumero += 1;
@@ -291,6 +324,18 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       const cls = (l: ContaDia) => cl.classe.get(`${l.marca}\u0000${l.conta}\u0000${l.rede}`);
       q.semNumeroCega = daMarca.filter((l) => cls(l) === 'cega').length;
       q.leiturasNoPrazo = daMarca.filter((l) => l.views == null && cls(l) === 'numero').length;
+      const pecasDaMarca = (pecasCasa ?? []).filter(
+        (x) => x.marca === marca && (!recorte.rede || x.rede === recorte.rede));
+      if (pecasDaMarca.length) {
+        const soma = (f: (x: PecaDia) => number | null) => {
+          const v = pecasDaMarca.map(f).filter((n_): n_ is number => n_ != null);
+          return v.length ? v.reduce((t, n_) => t + n_, 0) : null;
+        };
+        q.pecasViews = soma((x) => x.views_dia);
+        q.pecasInter = soma((x) => x.interacoes_dia);
+        q.pecasAte = pecasDaMarca.map((x) => x.lido_em).filter((d): d is string => !!d)
+          .sort().slice(-1)[0] ?? null;
+      }
       const doControle = controle.filter((c) => c.marca === marca && (!recorte.rede || c.rede === recorte.rede));
       if (doControle.length) {
         q.saiu7d = doControle.reduce((s, c) => s + (c.publicadas_7d ?? 0), 0);
@@ -320,6 +365,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
           inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
         contasAguardando: 0, leiturasNoPrazo: 0,
+        pecasViews: null, pecasInter: null, pecasAte: null,
         };
         if (l.views != null) q.views = (q.views ?? 0) + l.views;
         q.inter = (q.inter ?? 0) + (l.likes ?? 0) + (l.comentarios ?? 0) + (l.shares ?? 0);
@@ -358,7 +404,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     // atrás de uma linha que diz que não se compara com o de cima.
     const porViews = (a: Quadro, b: Quadro) => (b.views ?? -1) - (a.views ?? -1);
     return [...[...daCasa.values()].sort(porViews), ...[...doPulso.values()].sort(porViews)];
-  }, [casa, controle, estoque, pulsoLeituras, pulsoPubs, pulsoSeg, filaPulso, dias, diasPulso, recorte]);
+  }, [casa, controle, estoque, pecasCasa, pulsoLeituras, pulsoPubs, pulsoSeg, filaPulso, dias, diasPulso, recorte]);
 
   const daCasa = quadros.filter((q) => q.fonte === 'rede');
   const doPulso = quadros.filter((q) => q.fonte === 'pecas');
@@ -369,7 +415,8 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
   // 11 quadros. Somando o que está desenhado logo abaixo, divergir deixa de ser possível — e cada
   // número diz de que pedaço veio, que é o que a regra 1 pede: a soma é uma, as réguas são duas.
   const faixa = useMemo(() => {
-    const soma = (lista: Quadro[], campo: 'views' | 'inter' | 'saiu7d' | 'seg') => {
+    const soma = (lista: Quadro[],
+      campo: 'views' | 'inter' | 'saiu7d' | 'seg' | 'pecasViews' | 'pecasInter') => {
       const vals = lista.map((q) => q[campo]).filter((v): v is number => v != null);
       return vals.length ? vals.reduce((s, v) => s + v, 0) : null;
     };
@@ -404,6 +451,11 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       fechouAte: cl.fechouAte,
       // SOBRA UMA PARTE SÓ? Com "hoje" a casa não fecha o dia, e o total era o Pulso inteiro
       // assinando como "toda a casa" — o `total` acima lê null como zero. O rótulo passa a dizer.
+      // A RÉGUA DAS PEÇAS, da casa, somada à parte do Pulso que já usa a mesma régua. Linha
+      // separada de propósito: ela responde "hoje", que a régua da rede não responde, e seria
+      // falso somá-la com os números de cima.
+      pecasCasaViews: soma(daCasa, 'pecasViews'), pecasCasaInter: soma(daCasa, 'pecasInter'),
+      pecasAte: daCasa.map((q) => q.pecasAte).filter((d): d is string => !!d).sort().slice(-1)[0] ?? null,
       soParte: c.views == null && p.views != null ? 'o Pulso'
         : p.views == null && c.views != null ? 'a casa' : null,
     };
@@ -485,6 +537,21 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
               <span className="text-on-surface">Dia aberto não é dia ruim:</span> cada rede fecha o dia no
               prazo dela — {faixa.fechouAte.map(([rede, d]) => `${rede} até ${br(d)}`).join(' · ')}. O
               número de hoje chega na coleta de amanhã; por isso o dia corrente aparece vazio.
+            </div>
+          )}
+          {faixa.pecasCasaViews != null && (
+            <div>
+              <span className="text-on-surface">Pelas peças, a casa somou {n(faixa.pecasCasaViews)} views
+              e {n(faixa.pecasCasaInter)} interações neste recorte</span>
+              {faixa.pecasAte && ` · leitura mais nova às ${hora(faixa.pecasAte)}`}. É a <strong>outra
+              régua</strong> — a mesma do Pulso — e <strong>não</strong> se soma com os números de
+              cima: "a rede informa" conta tudo o que a conta ganhou, inclusive peça velha e peça que
+              ninguém mede; "as peças somaram" conta só o ganho das peças que o medidor acompanha.
+              {faixa.casa.views != null && faixa.pecasCasaViews != null && (
+                <> Neste recorte a casa dá {n(faixa.pecasCasaViews)} por uma e {n(faixa.casa.views)} pela
+                outra — a diferença é peça que ninguém mede, não número errado.</>
+              )} Serve para o que a régua da rede não responde: <strong>o dia de hoje</strong>, que só
+              fecha amanhã.
             </div>
           )}
           {faixa.totalAguardando > 0 && (
@@ -586,6 +653,12 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                     </>
                   )}
                 </div>
+                {q.pecasViews != null && (
+                  <div className="text-[11px] text-secondary">
+                    {n(q.pecasViews)} views · as peças somaram
+                    {q.pecasAte && ` · até ${hora(q.pecasAte)}`}
+                  </div>
+                )}
                 {q.diasSemNumero > 0 && (
                   <div className="text-[11px] text-muted flex items-start gap-1">
                     <EyeOff className="w-3 h-3 mt-0.5 shrink-0" />
