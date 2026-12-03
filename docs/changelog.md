@@ -2616,3 +2616,26 @@ banco). Somar os 11 juntaria duas réguas. O que mudou: o cabeçalho passou a di
 "8 quadros da casa + 3 do Pulso, que não somam com os de cima"; e no lugar da emenda entrou uma
 faixa escrita, antes um traço fino sozinho. O rodapé já explicava — mas embaixo de tudo, depois
 do leitor já ter somado. Conta não mudou: a faixa continua medindo só a casa, e bate com o banco.
+
+## 2026-12-03 — Marketing · a faixa passou a somar tudo, e a dizer o que não consegue somar
+Pedido do dono: *"o kpi de cima deveria somar tudo de todos os lugares, já que temos tudo separado
+na parte de baixo"*. Ele tem razão: faixa chamada "toda a casa" que exclui 3 dos 11 quadros mente
+pelo nome. O que mudou:
+- **A faixa soma os quadros**, em vez de ter consulta própria. Antes ela media `v_mkt_conta_dia`
+  direto e podia divergir da grade sem ninguém ver; agora divergir é impossível por construção.
+- **Cada número mostra o total e os dois pedaços** ("10.372 a rede informa + 27.041 as peças
+  somaram"). A soma é uma, as réguas continuam duas — e a tela diz quais.
+- **Os cinco números somam o Pulso**: views, interações, saídas, seguidores e contas. Para isso o
+  Panorama passou a ler também `v_seguidores_pulso_dias`.
+- **"Contas medidas" virou "contas que dão número"** (ex.: 35 de 43), com as redes cegas nomeadas.
+
+### Por trás: medição, medida hoje contra o banco
+`v_mkt_conta_dia`, 14 dias: Instagram e Facebook fecham o dia em **1 dia** (8 contas cada);
+YouTube em **3 dias** (6 contas) — não está quebrado, enche sozinho; **TikTok: 0 linhas com views
+desde 01/09**, 7 contas. Credenciais todas vivas (renovaram hoje 09:30), então não é token: o
+coletor `ler-contas` do MKT lê views só de facebook/instagram. O MKT confirmou em 03/12 que o
+TikTok **mede por peça desde 17/11** (`mkt.leitura_dia`, 77 peças, 921 linhas — conferido aqui) e
+que falta virar número por conta; rascunho na fila deles para 04/12.
+Por isso a tela separou **atraso** de **buraco**: dia aberto aparece como prazo da rede, conta que
+nunca dá número aparece como aviso. Os dois moravam juntos em "leitura de dia sem número", e era
+isso que fazia falta de coletor parecer falha de coleta.
