@@ -85,7 +85,11 @@ export default function DetalheQuadro({ quadro, casa, pulsoLeituras, dias, onFec
     const chaves = [...new Set(linhas.map((l) => `${l.conta}\u0000${l.rede}`))];
     for (const k of chaves) {
       const [conta, rede] = k.split('\u0000');
-      const dela = linhas.filter((l) => l.conta === conta && l.rede === rede);
+      // ORDENAR É OBRIGATÓRIO: a consulta não pede ordem, então "a primeira linha" não é "o dia
+      // mais antigo". Sem isto a coluna "desde" mostrava 18/11 ao lado de "29 de 30 dias com
+      // número" — duas coisas que não cabem juntas numa janela de 30 dias (visto no ar, 03/12).
+      const dela = linhas.filter((l) => l.conta === conta && l.rede === rede)
+        .slice().sort((a, b) => a.data.localeCompare(b.data));
       const comNum = dela.filter((l) => l.views != null);
       const comSeg = dela.filter((l) => l.seguidores != null);
       const comAlc = dela.filter((l) => l.alcance != null);
@@ -118,7 +122,8 @@ export default function DetalheQuadro({ quadro, casa, pulsoLeituras, dias, onFec
     const chaves = [...new Set(linhas.map((l) => `${l.conta}\u0000${l.plataforma}`))];
     for (const k of chaves) {
       const [conta, rede] = k.split('\u0000');
-      const dela = linhas.filter((l) => l.conta === conta && l.plataforma === rede);
+      const dela = linhas.filter((l) => l.conta === conta && l.plataforma === rede)
+        .slice().sort((a, b) => a.dia.localeCompare(b.dia));
       const porDia = new Map<string, number>();
       for (const l of dela) porDia.set(l.dia, (porDia.get(l.dia) ?? 0) + (l.views ?? 0));
       const diasDela = [...porDia.keys()].sort();

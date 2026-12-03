@@ -2673,3 +2673,8 @@ data**, nunca como total; e o único alcance de janela que entra é o que a rede
 (`alcance_28d`, por conta — medido hoje: só 32 leituras, e por isso ele aparece quando existe e
 cala quando não existe). Onde não há alcance nenhum (YouTube, TikTok e os canais do Pulso), a
 seção diz **quem entrega**, em vez de sumir (regra 10).
+
+### Conserto na mesma hora: "desde 18/11" com "29 de 30 dias com número"
+Vi no ar e não cabe junto — numa janela de 30 dias, quem começou em 18/11 não tem 29 dias com
+número. Causa: a consulta de `v_mkt_conta_dia` não pede ordem, e eu tratei "a primeira linha da
+lista" como "o dia mais antigo". As duas seções agora ordenam por data antes de ler a ponta.
