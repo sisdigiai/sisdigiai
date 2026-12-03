@@ -6,6 +6,7 @@ import {
 } from '../../lib/espelhoMotores';
 import { corDaRede } from '../../lib/redes';
 import type { Recorte } from '../../lib/recorte';
+import DetalheQuadro from './DetalheQuadro';
 
 // A FAIXA E A GRADE DO PADRÃO DE PAINEL (03/12/2026, "pode montar" do dono no canal do app).
 //
@@ -24,9 +25,13 @@ import type { Recorte } from '../../lib/recorte';
 // deles entrega o ganho das peças por dia, não a conta. São duas perguntas; na tela elas se chamam
 // coisas diferentes e nunca entram na mesma soma.
 
-type ContaDia = {
+export type ContaDia = {
   marca: string; conta: string; rede: string; data: string;
   views: number | null; interacoes: number | null; seguidores: number | null; lido_em: string | null;
+  // Só a seção Audiência usa: alcance (que NÃO se soma, regra 3), visitas de perfil e o ganho de
+  // seguidor por dia que a rede entrega.
+  alcance: number | null; alcance_28d: number | null;
+  visitas_perfil: number | null; seguidores_novos: number | null;
 };
 type Controle = {
   marca: string; rede: string; publicadas_7d: number; na_fila: number;
@@ -93,7 +98,7 @@ function Selo({ tom, children }: { tom: 'ruim' | 'atencao' | 'ok' | 'mudo'; chil
   );
 }
 
-type Quadro = {
+export type Quadro = {
   chave: string; nome: string; fonte: 'rede' | 'pecas';
   views: number | null; serie: Array<number | null>; diasSemNumero: number;
   saiu7d: number | null; naFila: number | null; folego: number | null;
@@ -122,12 +127,15 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
   // mesmos da lousa (conferido 03/12) — então o casamento é por conta, nunca por nome de marca.
   const [filaPulso, setFilaPulso] = useState<Array<{ conta: string | null; rede: string | null }> | null>(null);
   const [erro, setErro] = useState<string | null>(null);
+  // O detalhe abre ao clicar num quadro (padrão de painel, seção 1). Guarda a CHAVE, não o objeto:
+  // os quadros são recalculados a cada recorte e um objeto guardado ficaria velho em silêncio.
+  const [aberto, setAberto] = useState<string | null>(null);
 
   useEffect(() => {
     let vivo = true;
     (async () => {
       let q = supabase.from('v_mkt_conta_dia')
-        .select('marca, conta, rede, data, views, interacoes, seguidores, lido_em');
+        .select('marca, conta, rede, data, views, interacoes, seguidores, lido_em, alcance, alcance_28d, visitas_perfil, seguidores_novos');
       if (recorte.de) q = q.gte('data', recorte.de);
       if (recorte.ate) q = q.lte('data', recorte.ate);
       if (recorte.rede) q = q.eq('rede', recorte.rede);
@@ -165,6 +173,13 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     for (const l of casa ?? []) todos.add(l.data);
     return [...todos].sort();
   }, [casa]);
+
+  // A janela do Pulso é a dele: o espelho tem dias que a casa não tem, e vice-versa. Fica aqui
+  // fora porque a grade e o detalhe precisam desenhar a MESMA janela.
+  const diasPulso = useMemo(() => {
+    const dentro = (d: string) => (!recorte.de || d >= recorte.de) && (!recorte.ate || d <= recorte.ate);
+    return [...new Set((pulsoLeituras ?? []).filter((l) => dentro(l.dia)).map((l) => l.dia))].sort();
+  }, [pulsoLeituras, recorte.de, recorte.ate]);
 
   const quadros = useMemo<Quadro[]>(() => {
     if (!casa || !controle || !estoque) return [];
@@ -232,7 +247,6 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     const doPulso = new Map<string, Quadro>();
     if (recorte.origem === '' || recorte.origem === 'pulso') {
       const dentro = (d: string) => (!recorte.de || d >= recorte.de) && (!recorte.ate || d <= recorte.ate);
-      const diasPulso = [...new Set((pulsoLeituras ?? []).filter((l) => dentro(l.dia)).map((l) => l.dia))].sort();
       for (const l of pulsoLeituras ?? []) {
         if (!dentro(l.dia)) continue;
         if (recorte.rede && l.plataforma !== recorte.rede) continue;
@@ -280,7 +294,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     // atrás de uma linha que diz que não se compara com o de cima.
     const porViews = (a: Quadro, b: Quadro) => (b.views ?? -1) - (a.views ?? -1);
     return [...[...daCasa.values()].sort(porViews), ...[...doPulso.values()].sort(porViews)];
-  }, [casa, controle, estoque, pulsoLeituras, pulsoPubs, pulsoSeg, filaPulso, dias, recorte]);
+  }, [casa, controle, estoque, pulsoLeituras, pulsoPubs, pulsoSeg, filaPulso, dias, diasPulso, recorte]);
 
   const daCasa = quadros.filter((q) => q.fonte === 'rede');
   const doPulso = quadros.filter((q) => q.fonte === 'pecas');
@@ -458,7 +472,13 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                     faixa — e por isso o Pulso não aparece lá.
                   </div>
                 )}
-              <div className="border-t border-l border-outline/10 px-3 py-2.5 space-y-1.5 relative">
+              <button
+                type="button"
+                onClick={() => setAberto(aberto === q.chave ? null : q.chave)}
+                aria-expanded={aberto === q.chave}
+                className={`text-left w-full border-t border-l border-outline/10 px-3 py-2.5 space-y-1.5
+                  relative hover:bg-surface-high transition-colors ${
+                  aberto === q.chave ? 'bg-surface-high' : ''}`}>
                 <div className="flex items-baseline gap-2">
                   <span className="text-on-surface text-[14px]">{q.nome}</span>
                   {q.fonte === 'pecas' && (
@@ -515,7 +535,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                     </span>
                   </div>
                 )}
-              </div>
+              </button>
               </Fragment>
             );
           })}
@@ -536,6 +556,17 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           <span className="text-on-surface"> quebra a linha</span> em vez de descer a zero.
         </div>
       </div>
+
+      {/* DETALHE do quadro escolhido (padrão de painel, seção 2): por ora Audiência e Confiança. */}
+      {aberto && quadros.some((q) => q.chave === aberto) && (
+        <DetalheQuadro
+          quadro={quadros.find((q) => q.chave === aberto)!}
+          casa={casa ?? []}
+          pulsoLeituras={pulsoLeituras ?? []}
+          dias={quadros.find((q) => q.chave === aberto)!.fonte === 'pecas' ? diasPulso : dias}
+          onFechar={() => setAberto(null)}
+        />
+      )}
     </div>
   );
 }

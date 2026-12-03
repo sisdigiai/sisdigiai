@@ -2656,3 +2656,20 @@ marca, e a respeitar o filtro de rede. Medido: 38 agendados + 99 planejados na m
 quais 39 são do canal Bastidores — o que dizia "parada".
 O cartão do Pulso agora escreve "(lousa da casa)" ao lado da fila, porque é fonte diferente da do
 resto do quadro.
+
+## 2026-12-03 — Marketing · etapa 2 do padrão: Audiência e Confiança
+"Pode fazer a etapa 2" do dono. Clicar num quadro da grade abre o detalhe, com as duas primeiras
+seções do padrão (`Cockpit/design_system/padrao-painel.md` §2):
+- **Audiência — "quanto rendeu no período?"**: uma linha por conta × rede, com views, interações,
+  seguidores (censo, com a data ao lado), novos seguidores e a série do período na cor da rede,
+  com o nome da rede na ponta (regra 6).
+- **Confiança — "dá para confiar nos números?"**: desde quando há número no recorte, a última
+  leitura com número e há quantos dias, dias com número de quantos, e o estado: "no prazo da
+  rede", "última leitura há N dias" ou "sem número nenhum na janela".
+
+**O que a regra 3 obrigou a mudar no desenho:** alcance **não se soma**, nem entre dias nem entre
+contas — a mesma pessoa conta duas vezes. Então o alcance diário aparece como **melhor dia, com a
+data**, nunca como total; e o único alcance de janela que entra é o que a rede dá pronto
+(`alcance_28d`, por conta — medido hoje: só 32 leituras, e por isso ele aparece quando existe e
+cala quando não existe). Onde não há alcance nenhum (YouTube, TikTok e os canais do Pulso), a
+seção diz **quem entrega**, em vez de sumir (regra 10).
