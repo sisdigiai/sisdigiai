@@ -2743,3 +2743,12 @@ tinha **1 dia** e 4 contas, então 4 é contagem de **leitura** (conta × dia), 
 Agora "no prazo da rede" conta só o atraso de quem **já dá número** (`leiturasNoPrazo`), e o nome
 é "leitura", não "dia". As três contagens do rodapé passaram a ser disjuntas: conta esperando ·
 leitura atrasada · conta cega.
+
+### 22h40 — a mesma conta, duas respostas na mesma tela
+Visto no ar, em 30 dias: a faixa dizia que **o YouTube da Mello está cego** e o cartão da Mello
+dizia que ele **espera a rede fechar o dia**. Causa: o cartão calculava "até que dia esta rede
+fechou" usando só as linhas **daquela marca**, e a única conta de YouTube da Mello nunca deu
+número — logo não havia dia fechado para comparar e ela caía em "aguardando" para sempre.
+O prazo da rede é da **casa**, não da marca. Agora o `fechou` é calculado uma vez sobre todas as
+marcas do recorte e desce para os cartões. É a mesma lição da faixa somada, de hoje à tarde: duas
+contas do mesmo fato em lugares diferentes divergem calado.

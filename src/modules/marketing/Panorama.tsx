@@ -132,13 +132,18 @@ type Classe = 'numero' | 'cega' | 'aguardando';
  *  não é conta parada", escrita três horas antes, estava certa na palavra e errada no gatilho.
  *  O corte sai do próprio dado — o último dia COM número de cada rede —, então acompanha sozinho
  *  qualquer mudança de prazo da rede, sem data chumbada. */
-function classificar(linhas: ContaDia[]) {
+function fechouPorRede(linhas: ContaDia[]) {
   const fechou = new Map<string, string>();
   for (const l of linhas) {
     if (l.views == null) continue;
     const a = fechou.get(l.rede);
     if (!a || l.data > a) fechou.set(l.rede, l.data);
   }
+  return fechou;
+}
+
+/** `fechou` vem de fora de propósito: é o prazo da CASA inteira, nunca o da marca sozinha. */
+function classificar(linhas: ContaDia[], fechou: Map<string, string>) {
   const grupos = new Map<string, { rede: string; temNumero: boolean; dias: string[] }>();
   for (const l of linhas) {
     const k = `${l.marca}\u0000${l.conta}\u0000${l.rede}`;
@@ -242,6 +247,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     if (!casa || !controle || !estoque) return [];
     const daCasa = new Map<string, Quadro>();
     const permitida = (m: string) => !recorte.marcas || recorte.marcas.includes(m);
+    const fechouDaCasa = fechouPorRede(casa.filter((l) => permitida(l.marca)));
 
     for (const l of casa) {
       if (!permitida(l.marca)) continue;
@@ -278,7 +284,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           .reduce((t, l) => t + (l.seguidores ?? 0), 0);
       }
       const daMarca = casa.filter((l) => l.marca === marca);
-      const cl = classificar(daMarca);
+      const cl = classificar(daMarca, fechouDaCasa);
       q.contas = cl.contas;
       q.contasCegas = cl.cegas;
       q.contasAguardando = cl.aguardando;
@@ -382,7 +388,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     // ficar escondido dentro de "leitura de dia sem número" junto com o atraso normal da rede, que é
     // o que fazia a tela parecer falha de coleta onde falta coletor.
     const linhas = (casa ?? []).filter((l) => !recorte.marcas || recorte.marcas.includes(l.marca));
-    const cl = classificar(linhas);
+    const cl = classificar(linhas, fechouPorRede(linhas));
     return {
       casa: c, pulso: p,
       views: total(c.views, p.views), inter: total(c.inter, p.inter),
