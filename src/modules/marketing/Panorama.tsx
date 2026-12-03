@@ -104,6 +104,9 @@ type Quadro = {
   // faixa tinha consulta própria, ela PODIA divergir da grade sem ninguém ver; somando o que está
   // desenhado, a divergência deixa de ser possível. Por isso cada quadro carrega o seu pedaço.
   inter: number | null; seg: number | null; segDia: string | null; contas: number;
+  // O MESMO defeito da faixa acontecia aqui: "61 leituras de dia sem número" juntava o prazo da
+  // rede com conta que nunca dá número, e o cartão parecia falha de coleta onde falta coletor.
+  semNumeroCega: number; contasCegas: number;
 };
 
 export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; recarga?: number }) {
@@ -166,7 +169,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         chave: l.marca, nome: NOME_CURTO[l.marca] ?? l.marca, fonte: 'rede' as const,
         views: null, serie: [], diasSemNumero: 0, saiu7d: null, naFila: null, folego: null,
         falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
-        inter: null, seg: null, segDia: null, contas: 0,
+        inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
       };
       if (l.views != null) q.views = (q.views ?? 0) + l.views;
       else q.diasSemNumero += 1;
@@ -193,8 +196,15 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         q.seg = comSeg.filter((l) => l.data === q.segDia)
           .reduce((t, l) => t + (l.seguidores ?? 0), 0);
       }
-      q.contas = new Set(casa.filter((l) => l.marca === marca)
-        .map((l) => `${l.conta}\u0000${l.rede}`)).size;
+      const daMarca = casa.filter((l) => l.marca === marca);
+      const temNumero = new Map<string, boolean>();
+      for (const l of daMarca) {
+        const k = `${l.conta}\u0000${l.rede}`;
+        temNumero.set(k, (temNumero.get(k) ?? false) || l.views != null);
+      }
+      q.contas = temNumero.size;
+      q.contasCegas = [...temNumero.values()].filter((v) => !v).length;
+      q.semNumeroCega = daMarca.filter((l) => !temNumero.get(`${l.conta}\u0000${l.rede}`)).length;
       const doControle = controle.filter((c) => c.marca === marca && (!recorte.rede || c.rede === recorte.rede));
       if (doControle.length) {
         q.saiu7d = doControle.reduce((s, c) => s + (c.publicadas_7d ?? 0), 0);
@@ -223,7 +233,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           chave: `pulso:${l.marca}`, nome: rotuloCanalPulso(l.marca), fonte: 'pecas' as const,
           views: null, serie: [], diasSemNumero: 0, saiu7d: null, naFila: null, folego: null,
           falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
-          inter: null, seg: null, segDia: null, contas: 0,
+          inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
         };
         if (l.views != null) q.views = (q.views ?? 0) + l.views;
         q.inter = (q.inter ?? 0) + (l.likes ?? 0) + (l.comentarios ?? 0) + (l.shares ?? 0);
@@ -474,10 +484,21 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                   )}
                 </div>
                 {q.diasSemNumero > 0 && (
-                  <div className="text-[11px] text-muted flex items-center gap-1">
-                    <EyeOff className="w-3 h-3" />
-                    {q.diasSemNumero} leitura{q.diasSemNumero > 1 ? 's' : ''} de dia sem número —
-                    não contam como zero
+                  <div className="text-[11px] text-muted flex items-start gap-1">
+                    <EyeOff className="w-3 h-3 mt-0.5 shrink-0" />
+                    <span>
+                      {q.diasSemNumero - q.semNumeroCega > 0 && (
+                        <>{q.diasSemNumero - q.semNumeroCega} dia
+                          {q.diasSemNumero - q.semNumeroCega > 1 ? 's' : ''} no prazo da rede</>
+                      )}
+                      {q.diasSemNumero - q.semNumeroCega > 0 && q.contasCegas > 0 && ' · '}
+                      {q.contasCegas > 0 && (
+                        <span className="text-warning">
+                          {q.contasCegas} conta{q.contasCegas > 1 ? 's' : ''} sem número nenhum
+                        </span>
+                      )}
+                      {' — nada disso conta como zero'}
+                    </span>
                   </div>
                 )}
               </div>

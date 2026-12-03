@@ -2639,3 +2639,9 @@ que falta virar número por conta; rascunho na fila deles para 04/12.
 Por isso a tela separou **atraso** de **buraco**: dia aberto aparece como prazo da rede, conta que
 nunca dá número aparece como aviso. Os dois moravam juntos em "leitura de dia sem número", e era
 isso que fazia falta de coletor parecer falha de coleta.
+
+### E nos cartões, o mesmo conserto
+Cada quadro dizia "61 leituras de dia sem número" — número que juntava o prazo normal da rede com
+conta que nunca dá número. Agora diz as duas coisas separadas: "N dias no prazo da rede · M contas
+sem número nenhum", a segunda em cor de aviso. A faixa e o cartão passaram a contar a mesma coisa
+com o mesmo nome.
