@@ -2715,3 +2715,22 @@ certo (1 conta) com o motivo errado. Trocada por uma que vale para qualquer bura
 rede nem data — **"conta cega não é conta parada: ela publica e ninguém mede"**. Fica só o YouTube
 da Mello, que é conta do Limelight e não tem credencial no MKT.
 Também corrigida a concordância no singular ("1 conta … não dá número").
+
+### 22h10 — "conta cega" disparava sobre dia que a rede ainda não fechou
+Achado do MKT, conferido aqui antes de mexer: com o recorte **hoje**, a faixa acusava **27 contas
+cegas** (8 facebook, 8 instagram, 6 youtube, 5 tiktok) e **nenhuma estava cega**. Medido em
+`v_mkt_conta_dia`: hoje **nenhuma** conta deu número porque **nenhuma rede fechou o dia** —
+FB/IG/TikTok fecharam 02/12, YouTube 30/11. A frase que eu havia escrito três horas antes ("conta
+cega não é conta parada") estava certa na palavra e **errada no gatilho**.
+Agora "sem número" tem **três estados**, não dois: `numero`, `cega` (a rede já fechou um dia da
+janela e esta conta não deu número nele — buraco de medição) e `aguardando` (todo dia da janela
+ainda está aberto para a rede dela — não há o que julgar). O corte é o último dia COM número de
+cada rede, tirado do próprio dado: nenhuma data chumbada, acompanha sozinho qualquer mudança de
+prazo. Quem está `aguardando` sai do denominador — no denominador, atraso normal fazia a casa
+parecer furada — e ganha linha própria: *"Esperando a rede, não buraco"*. O cartão da marca também
+separa as duas contagens.
+
+Segundo defeito, encontrado no mesmo exame e **não** reportado por ninguém: com "hoje" a faixa
+mostrava **1.472 views** e logo abaixo **"— a rede informa + 1.472 as peças somaram"**. O total
+lia o `null` da casa como zero, então **o Pulso assinava sozinho como "toda a casa"**. O rótulo
+passou a dizer qual parte respondeu: *"views no período · só o Pulso"*.

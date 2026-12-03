@@ -114,8 +114,60 @@ export type Quadro = {
   inter: number | null; seg: number | null; segDia: string | null; contas: number;
   // O MESMO defeito da faixa acontecia aqui: "61 leituras de dia sem número" juntava o prazo da
   // rede com conta que nunca dá número, e o cartão parecia falha de coleta onde falta coletor.
-  semNumeroCega: number; contasCegas: number;
+  semNumeroCega: number; contasCegas: number; contasAguardando: number;
 };
+
+type Classe = 'numero' | 'cega' | 'aguardando';
+
+/** TRÊS ESTADOS, NÃO DOIS. "Sem número" se parte em dois casos que pedem respostas opostas:
+ *  - `cega`: a rede JÁ fechou um dia desta janela e esta conta não deu número nele. É buraco de
+ *    medição — falta coletor, não falta tempo.
+ *  - `aguardando`: todo dia desta janela ainda está aberto para a rede dela. Não há o que julgar;
+ *    o número chega na coleta seguinte.
+ *  Confundir os dois foi o defeito de 03/12, achado pelo MKT: com o recorte "hoje" a faixa acusava
+ *  27 contas cegas (8 FB, 8 IG, 6 YT, 5 TT) e nenhuma estava — nenhuma rede havia fechado o dia
+ *  (medido em `v_mkt_conta_dia`: FB/IG/TikTok fecharam 02/12, YouTube 30/11). A frase "conta cega
+ *  não é conta parada", escrita três horas antes, estava certa na palavra e errada no gatilho.
+ *  O corte sai do próprio dado — o último dia COM número de cada rede —, então acompanha sozinho
+ *  qualquer mudança de prazo da rede, sem data chumbada. */
+function classificar(linhas: ContaDia[]) {
+  const fechou = new Map<string, string>();
+  for (const l of linhas) {
+    if (l.views == null) continue;
+    const a = fechou.get(l.rede);
+    if (!a || l.data > a) fechou.set(l.rede, l.data);
+  }
+  const grupos = new Map<string, { rede: string; temNumero: boolean; dias: string[] }>();
+  for (const l of linhas) {
+    const k = `${l.marca}\u0000${l.conta}\u0000${l.rede}`;
+    const g = grupos.get(k) ?? { rede: l.rede, temNumero: false, dias: [] };
+    if (l.views != null) g.temNumero = true;
+    g.dias.push(l.data);
+    grupos.set(k, g);
+  }
+  const classe = new Map<string, Classe>();
+  for (const [k, g] of grupos) {
+    const ate = fechou.get(g.rede);
+    classe.set(k, g.temNumero ? 'numero'
+      : ate != null && g.dias.some((d) => d <= ate) ? 'cega'
+      : 'aguardando');
+  }
+  const conta = (c: Classe) => [...classe.values()].filter((v) => v === c).length;
+  const porRede = (c: Classe) => {
+    const m = new Map<string, number>();
+    for (const [k, g] of grupos) {
+      if (classe.get(k) === c) m.set(g.rede, (m.get(g.rede) ?? 0) + 1);
+    }
+    return [...m.entries()].sort((a, b) => b[1] - a[1]);
+  };
+  return {
+    classe, fechou,
+    contas: grupos.size,
+    comNumero: conta('numero'), cegas: conta('cega'), aguardando: conta('aguardando'),
+    cegasPorRede: porRede('cega'), aguardandoPorRede: porRede('aguardando'),
+    fechouAte: [...fechou.entries()].sort(),
+  };
+}
 
 export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; recarga?: number }) {
   const [casa, setCasa] = useState<ContaDia[] | null>(null);
@@ -184,7 +236,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     return [...new Set((pulsoLeituras ?? []).filter((l) => dentro(l.dia)).map((l) => l.dia))].sort();
   }, [pulsoLeituras, recorte.de, recorte.ate]);
 
-  const quadros = useMemo<Quadro[]>(() => {
+      const quadros = useMemo<Quadro[]>(() => {
     if (!casa || !controle || !estoque) return [];
     const daCasa = new Map<string, Quadro>();
     const permitida = (m: string) => !recorte.marcas || recorte.marcas.includes(m);
@@ -196,6 +248,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         views: null, serie: [], diasSemNumero: 0, saiu7d: null, naFila: null, folego: null,
         falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
         inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
+        contasAguardando: 0,
       };
       if (l.views != null) q.views = (q.views ?? 0) + l.views;
       else q.diasSemNumero += 1;
@@ -223,14 +276,12 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           .reduce((t, l) => t + (l.seguidores ?? 0), 0);
       }
       const daMarca = casa.filter((l) => l.marca === marca);
-      const temNumero = new Map<string, boolean>();
-      for (const l of daMarca) {
-        const k = `${l.conta}\u0000${l.rede}`;
-        temNumero.set(k, (temNumero.get(k) ?? false) || l.views != null);
-      }
-      q.contas = temNumero.size;
-      q.contasCegas = [...temNumero.values()].filter((v) => !v).length;
-      q.semNumeroCega = daMarca.filter((l) => !temNumero.get(`${l.conta}\u0000${l.rede}`)).length;
+      const cl = classificar(daMarca);
+      q.contas = cl.contas;
+      q.contasCegas = cl.cegas;
+      q.contasAguardando = cl.aguardando;
+      q.semNumeroCega = daMarca.filter(
+        (l) => cl.classe.get(`${l.marca}\u0000${l.conta}\u0000${l.rede}`) === 'cega').length;
       const doControle = controle.filter((c) => c.marca === marca && (!recorte.rede || c.rede === recorte.rede));
       if (doControle.length) {
         q.saiu7d = doControle.reduce((s, c) => s + (c.publicadas_7d ?? 0), 0);
@@ -259,6 +310,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           views: null, serie: [], diasSemNumero: 0, saiu7d: null, naFila: null, folego: null,
           falhouHoje: false, diasSemSair: null, redes: [], ultimaLeitura: null,
           inter: null, seg: null, segDia: null, contas: 0, semNumeroCega: 0, contasCegas: 0,
+        contasAguardando: 0,
         };
         if (l.views != null) q.views = (q.views ?? 0) + l.views;
         q.inter = (q.inter ?? 0) + (l.likes ?? 0) + (l.comentarios ?? 0) + (l.shares ?? 0);
@@ -327,35 +379,24 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
     // ficar escondido dentro de "leitura de dia sem número" junto com o atraso normal da rede, que é
     // o que fazia a tela parecer falha de coleta onde falta coletor.
     const linhas = (casa ?? []).filter((l) => !recorte.marcas || recorte.marcas.includes(l.marca));
-    const porConta = new Map<string, { rede: string; temNumero: boolean }>();
-    for (const l of linhas) {
-      const k = `${l.marca}|${l.conta}|${l.rede}`;
-      const a = porConta.get(k) ?? { rede: l.rede, temNumero: false };
-      if (l.views != null) a.temNumero = true;
-      porConta.set(k, a);
-    }
-    const cegasPorRede = new Map<string, number>();
-    for (const a of porConta.values()) {
-      if (!a.temNumero) cegasPorRede.set(a.rede, (cegasPorRede.get(a.rede) ?? 0) + 1);
-    }
-    // ATÉ QUE DIA CADA REDE JÁ FECHOU. É a resposta a "por que hoje está vazio": cada rede fecha o
-    // dia num prazo próprio (medido em 03/12: Meta em 1 dia, YouTube em 3), e dia aberto não é dia
-    // ruim. Sai do dado, então muda sozinho quando o prazo da rede mudar.
-    const fechouAte = new Map<string, string>();
-    for (const l of linhas) {
-      if (l.views == null) continue;
-      const atual = fechouAte.get(l.rede);
-      if (!atual || l.data > atual) fechouAte.set(l.rede, l.data);
-    }
+    const cl = classificar(linhas);
     return {
       casa: c, pulso: p,
       views: total(c.views, p.views), inter: total(c.inter, p.inter),
       saiu7d: total(c.saiu7d, p.saiu7d), seg: total(c.seg, p.seg),
       contas: c.contas + p.contas,
       segDia: [c.segDia, p.segDia].filter((d): d is string => !!d).sort().slice(-1)[0] ?? null,
-      cegas: [...cegasPorRede.entries()].sort((a, b) => b[1] - a[1]),
-      totalCegas: [...cegasPorRede.values()].reduce((s, v) => s + v, 0),
-      fechouAte: [...fechouAte.entries()].sort(),
+      cegas: cl.cegasPorRede, totalCegas: cl.cegas,
+      aguardando: cl.aguardandoPorRede, totalAguardando: cl.aguardando,
+      // QUEM É JULGÁVEL. Conta que espera a rede fechar o dia não entra nem como "dá número" nem
+      // como "não dá": no denominador, ela fazia a casa parecer furada por atraso normal da rede.
+      julgaveis: cl.comNumero + cl.cegas + p.contas,
+      daoNumero: cl.comNumero + p.contas,
+      fechouAte: cl.fechouAte,
+      // SOBRA UMA PARTE SÓ? Com "hoje" a casa não fecha o dia, e o total era o Pulso inteiro
+      // assinando como "toda a casa" — o `total` acima lê null como zero. O rótulo passa a dizer.
+      soParte: c.views == null && p.views != null ? 'o Pulso'
+        : p.views == null && c.views != null ? 'a casa' : null,
     };
   }, [casa, daCasa, doPulso, recorte.marcas]);
 
@@ -384,11 +425,13 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         <div className="grid grid-cols-2 md:grid-cols-5 divide-x divide-outline/10">
           {[
             {
-              v: n(faixa.views), r: 'views no período',
+              v: n(faixa.views),
+              r: faixa.soParte ? `views no período · só ${faixa.soParte}` : 'views no período',
               f: `${n(faixa.casa.views)} a rede informa + ${n(faixa.pulso.views)} as peças somaram`,
             },
             {
-              v: n(faixa.inter), r: 'interações no período',
+              v: n(faixa.inter),
+              r: faixa.soParte ? `interações no período · só ${faixa.soParte}` : 'interações no período',
               f: `${n(faixa.casa.inter)} a rede informa + ${n(faixa.pulso.inter)} as peças somaram`,
             },
             {
@@ -401,11 +444,16 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
               f: `${n(faixa.casa.seg)} na casa + ${n(faixa.pulso.seg)} no Pulso · censo do dia, não se soma entre dias`,
             },
             {
-              v: `${n(faixa.contas - faixa.totalCegas)} de ${n(faixa.contas)}`,
+              v: `${n(faixa.daoNumero)} de ${n(faixa.julgaveis)}`,
               r: 'contas que dão número',
-              f: faixa.totalCegas === 0
-                ? 'toda conta medida dá número'
-                : `${faixa.cegas.map(([rede, q]) => `${q} ${rede}`).join(' · ')} sem número por conta`,
+              f: [
+                faixa.totalCegas === 0
+                  ? 'toda conta já julgável dá número'
+                  : `${faixa.cegas.map(([rede, q]) => `${q} ${rede}`).join(' · ')} sem número por conta`,
+                faixa.totalAguardando > 0
+                  ? `+ ${n(faixa.totalAguardando)} esperando a rede fechar o dia`
+                  : '',
+              ].filter(Boolean).join(' · '),
             },
           ].map((c) => (
             <div key={c.r} className="px-3 py-2">
@@ -428,6 +476,14 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
               <span className="text-on-surface">Dia aberto não é dia ruim:</span> cada rede fecha o dia no
               prazo dela — {faixa.fechouAte.map(([rede, d]) => `${rede} até ${br(d)}`).join(' · ')}. O
               número de hoje chega na coleta de amanhã; por isso o dia corrente aparece vazio.
+            </div>
+          )}
+          {faixa.totalAguardando > 0 && (
+            <div>
+              <span className="text-on-surface">Esperando a rede, não buraco:</span>{' '}
+              {faixa.aguardando.map(([rede, q]) => `${q} de ${rede}`).join(' · ')} — todo dia desta
+              janela ainda está aberto para a rede dela, então não há o que julgar. Elas não entram
+              em "dá número" nem em "não dá": o número chega na coleta seguinte.
             </div>
           )}
           {faixa.totalCegas > 0 && (
@@ -525,6 +581,10 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                   <div className="text-[11px] text-muted flex items-start gap-1">
                     <EyeOff className="w-3 h-3 mt-0.5 shrink-0" />
                     <span>
+                      {q.contasAguardando > 0 && (
+                        <>{q.contasAguardando} conta{q.contasAguardando > 1 ? 's' : ''} esperando a
+                          rede fechar o dia{(q.diasSemNumero - q.semNumeroCega > 0 || q.contasCegas > 0) && ' · '}</>
+                      )}
                       {q.diasSemNumero - q.semNumeroCega > 0 && (
                         <>{q.diasSemNumero - q.semNumeroCega} dia
                           {q.diasSemNumero - q.semNumeroCega > 1 ? 's' : ''} no prazo da rede</>
