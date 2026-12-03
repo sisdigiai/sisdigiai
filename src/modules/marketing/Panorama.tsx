@@ -219,8 +219,13 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           .reduce((s, p) => s + (p.publicacoes ?? 0), 0);
       }
     }
-    return [...daCasa.values(), ...doPulso.values()]
-      .sort((a, b) => (b.views ?? -1) - (a.views ?? -1));
+    // ORDENAR AS DUAS FONTES NUMA LISTA SÓ SERIA A REGRA 1 PELA PORTA DOS FUNDOS (visto no ar hoje,
+    // 03/12): o canal principal do Pulso abriu a grade com 120.430 "as peças somaram" acima da
+    // Lancaster com 56.517 "a rede informa". Os nomes estão certos em cada quadro, mas a ORDEM
+    // convida a comparar, e são perguntas diferentes. A casa ordena entre si; o Pulso vem depois,
+    // atrás de uma linha que diz que não se compara com o de cima.
+    const porViews = (a: Quadro, b: Quadro) => (b.views ?? -1) - (a.views ?? -1);
+    return [...[...daCasa.values()].sort(porViews), ...[...doPulso.values()].sort(porViews)];
   }, [casa, controle, estoque, pulsoLeituras, pulsoPubs, dias, recorte]);
 
   const daCasa = quadros.filter((q) => q.fonte === 'rede');
@@ -300,13 +305,17 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           {quadros.length} quadros · cada um na sua escala · {janela}
         </div>
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4">
-          {quadros.map((q) => {
+          {quadros.map((q, i) => {
+            const primeiroDoPulso = q.fonte === 'pecas' && quadros[i - 1]?.fonte === 'rede';
             const folegoRuim = q.folego != null && q.folego < 3;
             const folegoAviso = q.folego != null && q.folego >= 3 && q.folego < 7;
             const cego = q.ultimaLeitura
               ? (Date.now() - Date.parse(q.ultimaLeitura)) / 864e5 >= 3 : false;
             return (
-              <div key={q.chave} className="border-t border-l border-outline/10 px-3 py-2.5 space-y-1.5">
+              <div key={q.chave} className="border-t border-l border-outline/10 px-3 py-2.5 space-y-1.5 relative">
+                {primeiroDoPulso && (
+                  <div className="absolute -top-px left-0 right-0 border-t-2 border-outline/40" />
+                )}
                 <div className="flex items-baseline gap-2">
                   <span className="text-on-surface text-[14px]">{q.nome}</span>
                   {q.fonte === 'pecas' && (
@@ -355,6 +364,11 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           })}
         </div>
         <div className="px-3 py-2 border-t border-outline/15 text-[12px] text-muted">
+          <span className="text-on-surface">Os quadros do Pulso vêm depois do traço, e de propósito:</span>{' '}
+          o número deles é "as peças somaram" e o da casa é "a rede informa". Numa ordem só, o canal
+          principal do Pulso abriria a grade acima da Lancaster — e as duas respondem perguntas
+          diferentes. Ordenar junto seria comparar sem dizer.
+          <br />
           Cada quadro tem a <span className="text-on-surface">sua própria escala</span>: gráfico cheio não
           quer dizer número grande, e a comparação entre marcas se faz pelo número, não pela altura. Marca
           sem movimento continua aqui — sumir da grade é pior que aparecer vazia. O dia sem leitura
