@@ -2,6 +2,33 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), simplificado.
 
+## 2026-12-03 — A ficha de cada ideia da Receita vira página em abas, com quadro de andamento e painel
+
+**Pedido do dono no canal do Agente de Receita, em 03/12.** Ele leu a ficha D56 e disse "muita informação
+bagunçada, sem diagramação, e nem nada cards, gráficos"; viu um mock com três desenhos
+(`Cockpit/receita/mocks/detalhe-ideia-3-opcoes-2026-12-03.html`), escolheu o terceiro, pediu um kanban
+automático e abas no lugar do menu ("cada menu uma aba"), e respondeu "Sim, este desenho". Feito pelo
+Receita, direto no `main`, como a regra da página Receita permite.
+
+- **A ficha em abas** (`ReceitaIdeias.tsx`): título, resumo e **riscos fixos em cima**; embaixo, abas com um
+  número sob o nome de cada uma. A aba mora no endereço: `#/receita/ideias/<slug>/<aba>`.
+- **Primeira aba, "O que anda":** os passos (279) viram um quadro de quatro colunas (espera a tua palavra,
+  na fila dos agentes, em andamento, já temos). A coluna vem do estado gravado; ninguém arrasta cartão. A
+  lista em ordem continua lá, fechada.
+- **O painel** (migration `281`, `receita.ideia_painel`, coluna `painel` no fim de `v_receita_ideias`,
+  `rpc_receita_gravar_painel`): um documento por ideia com riscos e abas de número, frase e blocos (cartões,
+  barras, colunas, partes, funil, medidor, quadro). Vem de `Cockpit/receita/paineis/<slug>.json` pela carga
+  `Cockpit/scripts/receita-paineis-sync.mjs`. A tela (`ReceitaPainel.tsx`) não calcula número: desenha o que
+  veio, com a fonte embaixo. Gravado o painel da D56 (2 riscos, 7 abas).
+- **Ideia sem painel** (as outras 56): uma aba por seção da ficha, e a linha que começa por "Risco" sobe
+  para o topo. **Nada saiu da tela:** o texto inteiro, os quatro fatos, o atalho do pacote e a escolha do
+  dono estão na última aba.
+- **O que NÃO entrou:** o "ok" do dono por passo e por peça, que estava no mock. Pede registro novo no
+  banco (quem clicou e quando, só o login do dono, R-037) e a regra do que o ok vale, que o dono ainda não
+  fechou.
+- Cor: só tokens do tema. Não há token de série no app; segunda série usa o cinza claro do texto e
+  "previsto" é hachura. Se a fundação ganhar cor de série, troca-se em `PREENCHE`, num lugar só.
+
 ## 2026-12-02 — Menções por nome: a Taty entra no mapa, e o cartão parou de repetir nome
 
 Pedido do dono no cartão "Menções por nome" da tela /google.

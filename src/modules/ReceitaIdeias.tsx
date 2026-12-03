@@ -1,7 +1,8 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Crosshair, Lightbulb, ListChecks } from 'lucide-react';
 import { supabase } from '../lib/supabase';
-import { Barra, ComoLer, Tile, diaEscrito, diasAte, emDias, hojeBrt } from './ReceitaUI';
+import { Barra, Coluna, ComoLer, Quadro, Tile, diaEscrito, diasAte, emDias, hojeBrt } from './ReceitaUI';
+import { AbaDoPainel, Riscos, type Painel, type Risco } from './ReceitaPainel';
 
 // Aba Ideias da página Receita (migration 224; pedido do dono em 11/11/2026).
 //
@@ -15,6 +16,13 @@ import { Barra, ComoLer, Tile, diaEscrito, diasAte, emDias, hojeBrt } from './Re
 // OS PASSOS (migration 279; pedido do dono em 02/12/2026): dentro de cada ficha, o que precisa ser feito,
 // por quem e em que estado. Vêm de `Cockpit/receita/passos/<slug>.md` pela carga e são só leitura aqui:
 // quem atualiza é o Receita, pelo banco. Prazo nulo aparece como "sem data", nunca como data inventada.
+//
+// A FICHA EM ABAS (migration 281; pedido do dono em 03/12/2026): a ficha era uma página longa de texto e ele
+// disse "muita informação bagunçada, sem diagramação". Agora título, resumo e riscos ficam fixos em cima e o
+// resto se divide em abas, com o endereço guardando a aba (`#/receita/ideias/<slug>/<aba>`). A primeira aba é
+// o andamento: um quadro que se arruma sozinho pelo estado gravado de cada passo; ninguém arrasta cartão.
+// Ideia com painel gravado ganha as abas do painel (`ReceitaPainel.tsx`); ideia sem painel ganha uma aba por
+// seção da ficha. Nada do que a ficha mostrava saiu: o texto inteiro e a escolha estão na última aba.
 
 interface Item { tipo: 'p' | 'li'; texto: string }
 interface SecaoFicha { titulo: string; itens: Item[] }
@@ -30,6 +38,7 @@ interface Ideia {
   secoes: SecaoFicha[]; escolha: Escolha | null; escolha_nota: string | null;
   escolha_por: string | null; escolha_em: string | null; atualizado_em: string;
   passos: Passo[];
+  painel: Painel | null;
 }
 
 // Classe escrita inteira, não montada: o Tailwind só gera o que encontra literal no código.
@@ -72,7 +81,8 @@ const FOCO_DEMAIS = 3;
 export const quando = (iso: string) =>
   new Date(iso).toLocaleString('pt-BR', { timeZone: 'America/Sao_Paulo', dateStyle: 'short', timeStyle: 'short' });
 
-// `doc` só existe na aba Pacotes: `#/receita/pacotes/<pacote>/<arquivo>`.
+// `doc` é o terceiro pedaço do endereço: o arquivo de um pacote (`#/receita/pacotes/<pacote>/<arquivo>`) ou a
+// aba aberta na ficha de uma ideia (`#/receita/ideias/<slug>/<aba>`).
 type AbaReceita = 'placar' | 'lista' | 'prospeccao' | 'aula' | 'ideias' | 'pacotes';
 export function subRotaReceita(): { aba: AbaReceita; slug: string | null; doc: string | null } {
   if (typeof window === 'undefined') return { aba: 'placar', slug: null, doc: null };
@@ -83,7 +93,7 @@ export function subRotaReceita(): { aba: AbaReceita; slug: string | null; doc: s
   return {
     aba: partes[1],
     slug: partes[2] ? decodeURIComponent(partes[2]) : null,
-    doc: partes[1] === 'pacotes' && partes[3] ? decodeURIComponent(partes[3]) : null,
+    doc: partes[3] ? decodeURIComponent(partes[3]) : null,
   };
 }
 
@@ -97,7 +107,7 @@ export function useSubRotaReceita() {
   return sub;
 }
 
-export default function ReceitaIdeias({ slug }: { slug: string | null }) {
+export default function ReceitaIdeias({ slug, aba }: { slug: string | null; aba: string | null }) {
   const [ideias, setIdeias] = useState<Ideia[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
@@ -142,7 +152,7 @@ export default function ReceitaIdeias({ slug }: { slug: string | null }) {
         </div>
       );
     }
-    return <Ficha ideia={ideia} emFoco={ideias.filter((i) => i.escolha === 'foco').length} aoGravar={carregar} />;
+    return <Ficha ideia={ideia} aba={aba} emFoco={ideias.filter((i) => i.escolha === 'foco').length} aoGravar={carregar} />;
   }
   return <Lista ideias={ideias} />;
 }
@@ -247,7 +257,7 @@ function Lista({ ideias }: { ideias: Ideia[] }) {
 
 // ─────────────────────────────────────────────────────────── ficha completa
 
-function Ficha({ ideia, emFoco, aoGravar }: { ideia: Ideia; emFoco: number; aoGravar: () => PromiseLike<unknown> }) {
+function Ficha({ ideia, aba, emFoco, aoGravar }: { ideia: Ideia; aba: string | null; emFoco: number; aoGravar: () => PromiseLike<unknown> }) {
   const [nota, setNota] = useState(ideia.escolha_nota ?? '');
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
@@ -284,21 +294,14 @@ function Ficha({ ideia, emFoco, aoGravar }: { ideia: Ideia; emFoco: number; aoGr
     + 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-action';
   const viraQuarto = ideia.escolha !== 'foco' && emFoco >= FOCO_DEMAIS;
 
-  return (
-    <div ref={topo} className="space-y-5">
-      <Voltar />
+  const feitos = ideia.passos.filter((p) => p.estado === 'feito').length;
+  const painel = ideia.painel;
+  // Risco fica fixo em cima de todas as abas (R-046). Sem painel, vale a linha da ficha que começa por "Risco".
+  const riscos = painel?.riscos ?? riscosDaFicha(ideia.secoes);
+  const base = `#/receita/ideias/${encodeURIComponent(ideia.slug)}`;
 
-      <div className="space-y-2">
-        <div className="flex flex-wrap items-center gap-2">
-          <span className="font-mono text-[10px] uppercase tracking-wider text-muted tabular-nums">{ideia.codigo}</span>
-          <Selo classe={VEREDITO[ideia.veredito]?.classe}>{VEREDITO[ideia.veredito]?.rotulo ?? ideia.veredito}</Selo>
-          {ideia.escolha && <Selo classe={ESCOLHA[ideia.escolha].classe}>{ESCOLHA[ideia.escolha].rotulo}</Selo>}
-          <span className="font-mono text-[9px] uppercase tracking-wider text-muted">{ideia.grupo}</span>
-        </div>
-        <h2 className="font-serif text-2xl text-on-surface">{ideia.titulo}</h2>
-        <p className="text-[14px] text-on-surface-variant max-w-3xl">{ideia.resumo}</p>
-      </div>
-
+  const fatosEEscolha = (
+    <div className="space-y-5">
       <dl className="grid md:grid-cols-2 gap-3">
         <Fato rotulo="Conta (hipótese, salvo se disser medido)">{ideia.conta ?? 'não medida'}</Fato>
         <Fato rotulo="Dias até o primeiro real">{ideia.dias ?? 'não estimado'}</Fato>
@@ -321,7 +324,7 @@ function Ficha({ ideia, emFoco, aoGravar }: { ideia: Ideia; emFoco: number; aoGr
         </p>
       )}
 
-      <Passos passos={ideia.passos} />
+      {painel && <Escrita secoes={ideia.secoes} />}
 
       <section aria-labelledby="titulo-escolha" className="border border-outline/30 bg-surface-container p-4 space-y-3">
         <div className="flex items-center gap-2">
@@ -371,8 +374,69 @@ function Ficha({ ideia, emFoco, aoGravar }: { ideia: Ideia; emFoco: number; aoGr
           </p>
         )}
       </section>
+    </div>
+  );
 
-      {ideia.secoes.map((s) => (
+  // As abas: o andamento primeiro; depois as do painel (ou uma por seção da ficha); por último a ficha e a escolha.
+  const abas: { id: string; nome: string; conta: string; corpo: React.ReactNode }[] = [
+    { id: 'anda', nome: 'O que anda', corpo: <Passos passos={ideia.passos} />,
+      conta: ideia.passos.length ? `${feitos} de ${ideia.passos.length} feitos` : 'sem passos' },
+    ...(painel
+      ? painel.abas.map((a) => ({ id: a.id, nome: a.nome, conta: a.conta, corpo: <AbaDoPainel aba={a} /> }))
+      : ideia.secoes.map((s, k) => ({
+          id: `s${k + 1}`, nome: NOME_CURTO[s.titulo] ?? s.titulo, corpo: <Escrita secoes={[s]} />,
+          conta: `${s.itens.length} ${s.itens.length === 1 ? 'ponto' : 'pontos'}`,
+        }))),
+    { id: 'ficha', nome: painel ? 'Ficha e escolha' : 'Números e escolha', corpo: fatosEEscolha,
+      conta: ideia.escolha ? ESCOLHA[ideia.escolha].rotulo : 'sem escolha' },
+  ];
+  const atual = abas.find((a) => a.id === aba) ?? abas[0];
+
+  return (
+    <div ref={topo} className="space-y-5">
+      <Voltar />
+
+      <div className="space-y-2">
+        <div className="flex flex-wrap items-center gap-2">
+          <span className="font-mono text-[10px] uppercase tracking-wider text-muted tabular-nums">{ideia.codigo}</span>
+          <Selo classe={VEREDITO[ideia.veredito]?.classe}>{VEREDITO[ideia.veredito]?.rotulo ?? ideia.veredito}</Selo>
+          {ideia.escolha && <Selo classe={ESCOLHA[ideia.escolha].classe}>{ESCOLHA[ideia.escolha].rotulo}</Selo>}
+          <span className="font-mono text-[9px] uppercase tracking-wider text-muted">{ideia.grupo}</span>
+        </div>
+        <h2 className="font-serif text-2xl text-on-surface">{ideia.titulo}</h2>
+        <p className="text-[14px] text-on-surface-variant max-w-3xl">{ideia.resumo}</p>
+      </div>
+
+      <Riscos riscos={riscos} />
+
+      <div className="space-y-4">
+        <nav aria-label="Partes da ideia" className="grid grid-cols-[repeat(auto-fit,minmax(124px,1fr))] border-b-2 border-outline-strong">
+          {abas.map((a) => (
+            <a key={a.id} href={`${base}/${a.id}`} aria-current={a.id === atual.id ? 'page' : undefined}
+               className={'flex min-h-[44px] flex-col gap-0.5 border border-b-0 px-2.5 py-2 '
+                 + 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-action '
+                 + (a.id === atual.id ? 'border-outline-strong bg-surface-container' : 'border-transparent hover:bg-surface-container')}>
+              <span className={`text-[13px] font-semibold leading-tight ${a.id === atual.id ? 'text-action' : 'text-on-surface'}`}>{a.nome}</span>
+              <span className="text-[11px] tabular-nums text-muted">{a.conta}</span>
+            </a>
+          ))}
+        </nav>
+        {atual.corpo}
+      </div>
+
+      <p className="font-mono text-[9px] uppercase tracking-wider text-muted tabular-nums">
+        ficha carregada em {quando(ideia.atualizado_em)}{painel?.atualizado_em ? ` · painel gravado em ${quando(painel.atualizado_em)}` : ''}
+      </p>
+      <Voltar />
+    </div>
+  );
+}
+
+// O texto da ficha, seção por seção, como a carga gravou: parágrafo e lista.
+function Escrita({ secoes }: { secoes: SecaoFicha[] }) {
+  return (
+    <div className="space-y-5">
+      {secoes.map((s) => (
         <section key={s.titulo}>
           <div className="flex items-center gap-3 mb-2">
             <Lightbulb className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
@@ -386,14 +450,23 @@ function Ficha({ ideia, emFoco, aoGravar }: { ideia: Ideia; emFoco: number; aoGr
           </div>
         </section>
       ))}
-
-      <p className="font-mono text-[9px] uppercase tracking-wider text-muted tabular-nums">
-        ficha carregada em {quando(ideia.atualizado_em)}
-      </p>
-      <Voltar />
     </div>
   );
 }
+
+// Os títulos das seções são frases; na aba cabe um nome curto. Título que a tela não conhece aparece como veio.
+const NOME_CURTO: Record<string, string> = {
+  'O que é': 'O que é', 'Quem paga e como': 'Quem paga', 'De onde veio e que prova tem': 'Que prova tem',
+  'A conta': 'A conta', 'O que a casa já tem': 'O que já temos', 'O que trava': 'O que trava',
+  'Teste e critério de morte': 'Teste', 'O que preciso do dono': 'O que falta de ti',
+};
+
+const riscosDaFicha = (secoes: SecaoFicha[]): Risco[] => secoes.flatMap((s) => s.itens)
+  .filter((i) => /^risco\b/i.test(i.texto))
+  .map((i): Risco => {
+    const k = i.texto.indexOf(':');
+    return { tom: 'ruim', titulo: k > 0 ? i.texto.slice(0, k) : 'Risco', texto: k > 0 ? i.texto.slice(k + 1).trim() : i.texto };
+  });
 
 // ─────────────────────────────────────────────────────────── os passos da ideia
 
@@ -407,10 +480,36 @@ function LinhaProximo({ passos }: { passos: Passo[] }) {
   );
 }
 
+// O QUADRO: quatro colunas que se arrumam pelo estado gravado de cada passo. Não há arrastar nem botão aqui:
+// quem muda o estado é o Receita, pela carga. O "ok" do dono por passo ainda não existe nesta tela.
+const LARGURA_COLUNA = 'min-w-[230px] flex-1';
+
+function Cartao({ p, hoje, comQuem = true }: { p: Passo; hoje: string; comQuem?: boolean }) {
+  const falta = p.prazo && p.estado !== 'feito' ? diasAte(p.prazo, hoje) : null;
+  return (
+    <li className="space-y-1.5 p-3">
+      <p className={`text-[13px] font-semibold ${p.estado === 'feito' ? 'text-on-surface-variant' : 'text-on-surface'}`}>{p.texto}</p>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-on-surface-variant">
+        {comQuem && <Selo>{quemFaz(p.quem)}</Selo>}
+        {p.estado === 'travado' && <Selo classe={ESTADO_PASSO.travado.classe}>travado</Selo>}
+        {p.estado === 'feito' && p.feito_em
+          ? <span className="tabular-nums">feito em {diaEscrito(p.feito_em)}</span>
+          : p.prazo && falta !== null
+            ? <span className={`tabular-nums ${falta < 0 ? 'text-danger' : ''}`}>até {diaEscrito(p.prazo)} ({emDias(falta)})</span>
+            : <span>sem data</span>}
+      </div>
+      {p.nota && <p className="text-[12px] text-muted">{p.nota}</p>}
+    </li>
+  );
+}
+
 function Passos({ passos }: { passos: Passo[] }) {
   const hoje = hojeBrt();
-  const feitos = passos.filter((p) => p.estado === 'feito').length;
+  const feitos = passos.filter((p) => p.estado === 'feito');
   const abertos = passos.filter((p) => p.estado !== 'feito');
+  const teus = abertos.filter((p) => p.quem === 'dono');
+  const andando = abertos.filter((p) => p.quem !== 'dono' && p.estado === 'fazendo');
+  const fila = abertos.filter((p) => p.quem !== 'dono' && p.estado !== 'fazendo');
   const proximo = proximoPasso(passos);
   // Em quem a ideia está parada: quantos passos abertos cada um tem, na ordem em que aparecem.
   const porQuem = abertos.reduce<Record<string, number>>((m, p) => ({ ...m, [p.quem]: (m[p.quem] ?? 0) + 1 }), {});
@@ -420,62 +519,79 @@ function Passos({ passos }: { passos: Passo[] }) {
     <section aria-labelledby="titulo-passos" className="space-y-3">
       <div className="flex items-center gap-3">
         <ListChecks className="w-3.5 h-3.5 text-secondary" aria-hidden="true" />
-        <h3 id="titulo-passos" className="font-mono text-[10px] uppercase tracking-[0.2em] text-secondary">O que precisa ser feito</h3>
+        <h3 id="titulo-passos" className="font-mono text-[10px] uppercase tracking-[0.2em] text-secondary">O que anda e o que espera a tua palavra</h3>
         <span className="h-px flex-1 bg-outline/15" />
       </div>
 
       {passos.length === 0 ? (
         <p className="max-w-3xl text-[13px] text-on-surface-variant">
-          Esta ideia ainda não tem passos escritos. Eles entram quando a ideia for puxada: marca “foco” abaixo,
+          Esta ideia ainda não tem passos escritos. Eles entram quando a ideia for puxada: marca “foco” na última aba,
           ou pede ao Agente de Receita.
         </p>
       ) : (
         <>
           <div className="max-w-3xl space-y-2">
-            <Barra feito={feitos} total={passos.length} rotulo="Passos feitos" tom={feitos === passos.length ? 'bom' : 'neutro'} />
+            <Barra feito={feitos.length} total={passos.length} rotulo="Passos feitos" tom={feitos.length === passos.length ? 'bom' : 'neutro'} />
             {proximo && (
               <p className="text-[13px] text-on-surface">
                 <strong className="font-semibold">Próximo:</strong> {proximo.texto}{' '}
                 <span className="text-on-surface-variant">({quemFaz(proximo.quem)})</span>
               </p>
             )}
-            {abertos.length > 0 && (
-              <p className="text-[12px] text-on-surface-variant">
-                Em aberto, por quem faz:{' '}
-                {Object.entries(porQuem).map(([q, n], k) => (
-                  <span key={q}>{k > 0 && ' · '}{quemFaz(q)} <span className="tabular-nums">{n}</span></span>
-                ))}
-              </p>
-            )}
           </div>
+          {abertos.length > 0 && (
+            <div className="flex flex-wrap items-center gap-1.5 text-[12px] text-on-surface-variant">
+              <span>Em aberto, por quem faz:</span>
+              {Object.entries(porQuem).map(([q, n]) => (
+                <Selo key={q} classe={q === 'dono' ? ESTADO_PASSO.travado.classe : undefined}>{quemFaz(q)} {n}</Selo>
+              ))}
+            </div>
+          )}
 
-          <ol className="max-w-3xl divide-y divide-outline/10 border border-outline/15 bg-surface-container">
-            {passos.map((p) => {
-              const falta = p.prazo && p.estado !== 'feito' ? diasAte(p.prazo, hoje) : null;
-              return (
-                <li key={p.ordem} className="flex gap-3 p-3">
-                  <span className="w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] tabular-nums text-muted">{p.ordem}</span>
-                  <div className="min-w-0 flex-1 space-y-1">
-                    <p className={`text-[14px] ${p.estado === 'feito' ? 'text-on-surface-variant' : 'text-on-surface'}`}>{p.texto}</p>
-                    <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-on-surface-variant">
-                      <Selo classe={ESTADO_PASSO[p.estado]?.classe}>{ESTADO_PASSO[p.estado]?.rotulo ?? p.estado}</Selo>
-                      <span>{quemFaz(p.quem)}</span>
-                      {p.estado === 'feito' && p.feito_em
-                        ? <span className="tabular-nums">feito em {diaEscrito(p.feito_em)}</span>
-                        : p.prazo && falta !== null
-                          ? <span className={`tabular-nums ${falta < 0 ? 'text-danger' : ''}`}>até {diaEscrito(p.prazo)} ({emDias(falta)})</span>
-                          : <span>sem data</span>}
-                    </div>
-                    {p.nota && <p className="text-[12px] text-muted">{p.nota}</p>}
-                  </div>
-                </li>
-              );
-            })}
-          </ol>
+          <Quadro rotulo="Andamento dos passos">
+            <Coluna titulo="Espera a tua palavra" n={teus.length} tom="atencao" largura={LARGURA_COLUNA} vazio="nada espera por ti">
+              {teus.map((p) => <Cartao key={p.ordem} p={p} hoje={hoje} comQuem={false} />)}
+            </Coluna>
+            <Coluna titulo="Na fila dos agentes" n={fila.length} largura={LARGURA_COLUNA} vazio="fila vazia">
+              {fila.map((p) => <Cartao key={p.ordem} p={p} hoje={hoje} />)}
+            </Coluna>
+            <Coluna titulo="Em andamento" n={andando.length} largura={LARGURA_COLUNA} vazio="nada em andamento">
+              {andando.map((p) => <Cartao key={p.ordem} p={p} hoje={hoje} />)}
+            </Coluna>
+            <Coluna titulo="Já temos" n={feitos.length} tom="bom" largura={LARGURA_COLUNA} vazio="nada feito ainda">
+              {feitos.map((p) => <Cartao key={p.ordem} p={p} hoje={hoje} />)}
+            </Coluna>
+          </Quadro>
 
           <p className="font-mono text-[9px] uppercase tracking-wider text-muted tabular-nums">
-            passos gravados pelo Receita{gravado ? ` em ${quando(gravado)}` : ''} · quem atualiza é ele, pelo banco
+            passos gravados pelo Receita{gravado ? ` em ${quando(gravado)}` : ''} · a coluna vem do estado gravado; ninguém arrasta cartão
           </p>
+
+          <ComoLer titulo="Ver os passos em lista, na ordem">
+            <ol className="divide-y divide-outline/10 border border-outline/15 bg-surface-container">
+              {passos.map((p) => {
+                const falta = p.prazo && p.estado !== 'feito' ? diasAte(p.prazo, hoje) : null;
+                return (
+                  <li key={p.ordem} className="flex gap-3 p-3">
+                    <span className="w-5 shrink-0 pt-0.5 text-right font-mono text-[11px] tabular-nums text-muted">{p.ordem}</span>
+                    <div className="min-w-0 flex-1 space-y-1">
+                      <p className={`text-[14px] ${p.estado === 'feito' ? 'text-on-surface-variant' : 'text-on-surface'}`}>{p.texto}</p>
+                      <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-[12px] text-on-surface-variant">
+                        <Selo classe={ESTADO_PASSO[p.estado]?.classe}>{ESTADO_PASSO[p.estado]?.rotulo ?? p.estado}</Selo>
+                        <span>{quemFaz(p.quem)}</span>
+                        {p.estado === 'feito' && p.feito_em
+                          ? <span className="tabular-nums">feito em {diaEscrito(p.feito_em)}</span>
+                          : p.prazo && falta !== null
+                            ? <span className={`tabular-nums ${falta < 0 ? 'text-danger' : ''}`}>até {diaEscrito(p.prazo)} ({emDias(falta)})</span>
+                            : <span>sem data</span>}
+                      </div>
+                      {p.nota && <p className="text-[12px] text-muted">{p.nota}</p>}
+                    </div>
+                  </li>
+                );
+              })}
+            </ol>
+          </ComoLer>
         </>
       )}
     </section>

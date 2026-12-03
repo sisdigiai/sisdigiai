@@ -9,7 +9,7 @@ import ReceitaPlacar from './ReceitaPlacar';
 // Página Receita (R-051): o lugar único do Agente de Receita e da meta de dinheiro novo.
 //
 // A página tem seis abas e a aba mora no endereço (`#/receita`, `#/receita/aula`, `#/receita/lista`,
-// `#/receita/prospeccao`, `#/receita/ideias[/<slug>]` e `#/receita/pacotes[/<pacote>[/<arquivo>]]`): o dono
+// `#/receita/prospeccao`, `#/receita/ideias[/<slug>[/<aba>]]` e `#/receita/pacotes[/<pacote>[/<arquivo>]]`): o dono
 // manda o link de uma tela a um agente e o link abre na tela, não no placar.
 //
 // A ORDEM das abas é a do uso: o número (Placar), o que tem data (Aula), o que se faz todo dia (Lista do dia),
@@ -36,7 +36,7 @@ export default function Receita() {
           </a>
         ))}
       </nav>
-      {sub.aba === 'ideias' ? <ReceitaIdeias slug={sub.slug} />
+      {sub.aba === 'ideias' ? <ReceitaIdeias slug={sub.slug} aba={sub.doc} />
         : sub.aba === 'pacotes' ? <ReceitaPacotes slug={sub.slug} doc={sub.doc} />
         : sub.aba === 'lista' ? <ReceitaLista />
         : sub.aba === 'prospeccao' ? <ReceitaProspeccao />
