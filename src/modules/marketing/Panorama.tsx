@@ -271,7 +271,10 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           {[
             { v: n(faixa.views), r: 'views no período', f: 'a rede informa · v_mkt_conta_dia' },
             { v: n(faixa.inter), r: 'interações no período', f: 'a rede informa · acervo de vida das peças' },
-            { v: n(faixa.saiu7d), r: 'peças que saíram em 7 dias', f: 'a lousa · v_mkt_controle_marca_rede' },
+            {
+              v: n(faixa.saiu7d), r: 'saídas em 7 dias',
+              f: 'a lousa, por marca × rede — a mesma peça em duas redes conta duas saídas',
+            },
             {
               v: faixa.seg == null ? '—' : n(faixa.seg),
               r: faixa.ultimoDia ? `seguidores em ${faixa.ultimoDia.split('-').reverse().join('/')}` : 'seguidores',
@@ -311,6 +314,14 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
             const folegoAviso = q.folego != null && q.folego >= 3 && q.folego < 7;
             const cego = q.ultimaLeitura
               ? (Date.now() - Date.parse(q.ultimaLeitura)) / 864e5 >= 3 : false;
+            // "EM DIA" NÃO PODE SER O SELO DE QUEM NÃO ESTÁ PUBLICANDO (visto no ar em 03/12: a Polá
+            // Petit dizia "em dia" com 0 saídas em 7 dias e 0 na fila). Fôlego mede o estoque, não o
+            // movimento — marca parada tem fôlego nulo e passava limpa pelos três selos de cima.
+            const parada = q.saiu7d === 0 && (q.naFila ?? 0) === 0;
+            const semFila = !parada && q.naFila === 0;
+            const semFolego = q.fonte === 'rede' && q.folego == null && !parada;
+            const emDia = !q.falhouHoje && !folegoRuim && !folegoAviso && !cego
+              && !parada && !semFila && !semFolego && q.views != null;
             return (
               <div key={q.chave} className="border-t border-l border-outline/10 px-3 py-2.5 space-y-1.5 relative">
                 {primeiroDoPulso && (
@@ -327,9 +338,10 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                   {folegoRuim && <Selo tom="ruim">fôlego {q.folego}d</Selo>}
                   {folegoAviso && <Selo tom="atencao">fôlego {q.folego}d</Selo>}
                   {cego && <Selo tom="atencao">3+ dias sem leitura</Selo>}
-                  {!q.falhouHoje && !folegoRuim && !folegoAviso && !cego && q.views != null && (
-                    <Selo tom="ok">em dia</Selo>
-                  )}
+                  {parada && <Selo tom="atencao">parada · nada saiu nem está na fila</Selo>}
+                  {semFila && <Selo tom="atencao">fila vazia</Selo>}
+                  {semFolego && <Selo tom="mudo">fôlego não medido</Selo>}
+                  {emDia && <Selo tom="ok">em dia</Selo>}
                   {q.views == null && <Selo tom="mudo">sem número no período</Selo>}
                 </div>
                 <div className="flex items-end justify-between gap-2">
@@ -345,7 +357,7 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                   {q.saiu7d == null ? (
                     <span className="text-muted">produção não informada</span>
                   ) : (
-                    <>saíram <span className="text-on-surface">{q.saiu7d}</span> em 7 dias
+                    <><span className="text-on-surface">{q.saiu7d}</span> saídas em 7 dias
                       {q.naFila != null
                         ? <> · <span className="text-on-surface">{q.naFila}</span> na fila</>
                         : <span className="text-muted"> · fila não informada pelo espelho</span>}
@@ -364,6 +376,10 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
           })}
         </div>
         <div className="px-3 py-2 border-t border-outline/15 text-[12px] text-muted">
+          <span className="text-on-surface">"Saídas" não é "peças":</span> a lousa conta por marca ×
+          rede, então a mesma peça publicada em duas redes conta duas saídas. O número de peças por
+          marca é outro e vive na aba Fôlego — dois números, duas perguntas.
+          <br />
           <span className="text-on-surface">Os quadros do Pulso vêm depois do traço, e de propósito:</span>{' '}
           o número deles é "as peças somaram" e o da casa é "a rede informa". Numa ordem só, o canal
           principal do Pulso abriria a grade acima da Lancaster — e as duas respondem perguntas
