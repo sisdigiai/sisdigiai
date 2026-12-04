@@ -2779,7 +2779,7 @@ ser peça fora do medidor, pode ser que o `views` da conta na Meta conte o que n
 passou a dizer que a diferença **ainda não está explicada**, e que até estar medida nenhuma das duas
 corrige a outra. Fica como pergunta aberta ao MKT.
 
-### 00h05 (04/12) — a régua das peças só responde o dia aberto, e eu a tinha ligado para a janela
+### 21h05 — a régua das peças só responde o dia aberto, e eu a tinha ligado para a janela
 O MKT mediu e consertou dois defeitos da régua por peça (migration 20261203_08). **Reconferido aqui
 depois do conserto deles:**
 - a soma de 30 dias caiu de **31.347 para 16.781** — o resto era despejo: peça lida com folga de
@@ -2798,7 +2798,7 @@ por conta da Meta é **métrica de conta** (IG `views` total_value, FB `page_med
 story da equipe, entra peça velha, e é uma leitura por dia fechado. Duas perguntas, não duas
 respostas para a mesma. A frase na tela é a que o MKT propôs.
 
-### 00h05 — censo com data no futuro
+### 21h05 — censo com data no futuro
 Também do MKT: a faixa dizia **"6.020 seguidores em 04/12"** às 21h de 03/12. Conferido direto no
 espelho do Pulso (`v_seguidores_pulso_dias`): há linhas com `dia = 2026-12-04` carregando os
 **mesmos valores** de 03/12 — o app do Pulso conta o dia em **UTC**, então a leitura da noite cai no
