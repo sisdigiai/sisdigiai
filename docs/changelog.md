@@ -2771,3 +2771,10 @@ Com o filtro "hoje" a casa deixa de ser só "—".
 Correção de rota no mesmo turno: eu havia escrito a comparação das duas réguas **com os números de
 hoje chumbados na frase** — o mesmo erro das 19h, que envelheceria em um dia e já estaria errado num
 recorte de 7 dias. A comparação agora sai do próprio recorte.
+
+### 23h35 — eu afirmei uma causa que não medi
+A frase da régua nova dizia que a diferença entre as duas (31.347 contra 68.879) **"é peça que
+ninguém mede, não número errado"**. Que as duas divergem, eu medi. **Por que** divergem, não: pode
+ser peça fora do medidor, pode ser que o `views` da conta na Meta conte o que não é peça. A frase
+passou a dizer que a diferença **ainda não está explicada**, e que até estar medida nenhuma das duas
+corrige a outra. Fica como pergunta aberta ao MKT.

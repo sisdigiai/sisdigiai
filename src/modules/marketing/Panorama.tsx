@@ -549,7 +549,9 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
               ninguém mede; "as peças somaram" conta só o ganho das peças que o medidor acompanha.
               {faixa.casa.views != null && faixa.pecasCasaViews != null && (
                 <> Neste recorte a casa dá {n(faixa.pecasCasaViews)} por uma e {n(faixa.casa.views)} pela
-                outra — a diferença é peça que ninguém mede, não número errado.</>
+                outra; <span className="text-on-surface">a diferença ainda não está explicada</span> —
+                pode ser peça fora do medidor, pode ser que o número da conta inclua o que não é peça.
+                Até estar medido, nenhuma das duas corrige a outra.</>
               )} Serve para o que a régua da rede não responde: <strong>o dia de hoje</strong>, que só
               fecha amanhã.
             </div>
