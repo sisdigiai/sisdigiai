@@ -2853,3 +2853,35 @@ fechar o dia" na linha miúda — os dois trocaram de lugar, não de nome.
 peças — a casa pela `v_mkt_views_marca_rede_dia`, o Pulso pelo espelho dele. Não é a mistura que eu
 evitei às 20h58 (rede + peças); é o caso em que a mistura não existe. Em janela com dia fechado nada
 muda: lá a régua da rede responde e continua no número grande.
+
+### 23h17 — as views comerciais ganharam portão no corpo (migration 283)
+O dono autorizou ("pode mexer nas 20 views, autorizo"). **Medido antes de mexer, e corrige o que eu
+havia reportado:** das 20 views de `public` liberadas a `authenticated` sem `security_invoker`,
+**quatro já têm portão explícito no corpo** — e `v_mkt_usuarios`, que eu nomeei como a pior
+exposição, é uma delas (`where mkt.is_admin()`). Junto com `v_mkt_ai_custo`,
+`v_mkt_credenciais_saude` e `v_ops_empresas_especie`, são definer **com** filtro, que é exatamente o
+que a R-043 pede. Não eram buraco; ficaram como estavam.
+
+Das 16 restantes, **cinco fecharam agora**: `v_meeting_sessions`, `v_playbooks`, `v_proposals` e
+`v_motivos_saida` com `public.is_staff()`, e `v_mkt_espelho` com `mkt.is_admin()`. São a conversa
+comercial inteira (dor anotada, objeção, citação do cliente, preço mensal, desconto, dias de teste)
+e o custo de IA do mês — nada disso é de qualquer login.
+
+**Portão no corpo e não `security_invoker`** porque `ops.meeting_sessions`, `ops.playbooks`,
+`ops.proposals` e `mkt.ai_usage` não dão SELECT a `authenticated`: view invoker sobre tabela sem
+grant devolve *permission denied*, que é erro de tela, não zero linha. `ops.motivos_perda` não tem
+RLS nenhuma, então invoker ali não protegeria nada. O MKT chegou ao mesmo em 06/09 e deixou as
+dele definer de propósito; o porquê está escrito na migration para ninguém "consertar" sem ler.
+
+**Nenhuma tela do dono mudou**, conferido pela sessão dele no navegador, só contagem
+(1→1, 2→2, 0→0, 8→8, 1→1): Comercial diz "Reuniões (1) · Propostas (0) · Descartados (2)",
+Biblioteca diz "Playbooks (2)", Marketing › Saúde leu às 23h17 com os cartões cheios.
+**O portão fecha no erro:** sem sessão e com login de fora, `is_staff()` dá false e as quatro de ops
+devolvem zero linha. `v_mkt_espelho` eu **não** provei — `mkt.is_admin()` tem saída privilegiada
+para `session_user = postgres`, que é o usuário da Management API, então minha régua não serve ali;
+em chamada real do PostgREST a saída não dispara. Está dito na migration, não suposto.
+
+**Ficam de fora, de propósito:** `v_telao_*` (7) e `v_ops_plataformas`, que o **digiai_telao** lê;
+`v_mkt_conexoes` e `v_mkt_grade_redes`, que o **digiai_mkt** lê e onde os papéis 'operador' e
+'vendas' perderiam tela; e `v_ops_servicos`, sem consumidor achado em app nenhum. Mexer nelas muda a
+tela de outro app, e isso se combina antes (R-045) — fechar calado é o mesmo defeito, do outro lado.
