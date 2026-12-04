@@ -5,6 +5,7 @@ import {
   espelhoMotores, type PulsoContaDia, type PulsoLeituraDia, type PulsoSegDia,
 } from '../../lib/espelhoMotores';
 import { corDaRede } from '../../lib/redes';
+import { hojeBrasilia } from '../../lib/datas';
 import type { Recorte } from '../../lib/recorte';
 import DetalheQuadro from './DetalheQuadro';
 
@@ -39,14 +40,19 @@ export type Controle = {
   // Só a seção Produção usa: "sai hoje" e "quando sai de novo".
   publicadas_hoje: number | null; proxima_saida: string | null; ultima_saida: string | null;
 };
-/** A SEGUNDA RÉGUA DA CASA, de `v_mkt_views_marca_rede_dia` (MKT, 03/12, migration 20261203_07).
- *  É o ganho das PEÇAS, a mesma régua do espelho do Pulso — e **não** é a mesma coisa que
- *  "a rede informa" de `v_mkt_conta_dia`. Medido em 30 dias, a casa inteira: 31.347 pelas peças
- *  contra 68.879 pela rede, e a Lancaster 23.960 contra 56.629 — menos da metade. Nas interações
- *  inverte: 4.829 pelas peças contra 2.332 pela rede. Uma conta o que a CONTA ganhou (inclusive
- *  peça velha e peça que ninguém mede); a outra, só o ganho das peças que o medidor acompanha.
- *  Por isso as duas aparecem com nome, e **nunca** entram na mesma soma. Esta existe porque a
- *  régua da rede não responde "hoje": ela só fecha o dia no prazo da rede. */
+/** O NÚMERO DO DIA ABERTO, de `v_mkt_views_marca_rede_dia` (MKT, migrations 20261203_07 e _08).
+ *  Existe por um motivo só: a régua da rede **não responde hoje** — ela fecha o dia no prazo dela
+ *  (Meta em 1 dia, YouTube em 3), e até lá a casa aparece sem número. Esta responde, porque é ganho
+ *  entre duas leituras e as leituras caem durante o dia.
+ *
+ *  **NÃO SE SOMA EM JANELA, E NÃO SE COMPARA COM A RÉGUA DA REDE.** Tentei as duas coisas em 03/12
+ *  e as duas estavam erradas. Dia cuja leitura anterior não é da véspera vem NULO de propósito
+ *  (senão o ganho de três semanas cai num dia — foram 11.948 views da Lancaster em 28/11, por um
+ *  Reel sem leitura de 07/11 a 28/11), então a soma de janela é incompleta por construção: a de 30
+ *  dias caiu de 31.347 para 16.781 depois do conserto deles. E a régua da rede mede outra coisa: o
+ *  `views` por conta da Meta é métrica de CONTA (IG `views` total_value, FB `page_media_view`) —
+ *  entra story da equipe, entra peça velha, e é uma leitura por dia fechado. Duas perguntas, não
+ *  duas respostas para a mesma. */
 export type PecaDia = {
   marca: string; rede: string; data: string;
   views_dia: number | null; interacoes_dia: number | null;
@@ -68,6 +74,13 @@ const br = (d: string) => d.slice(8, 10) + '/' + d.slice(5, 7);
 
 /** HHhMM em Brasília a partir do timestamptz do banco. A leitura mais nova é a resposta a
  *  "este número é de quando?" num dia que ainda não fechou. */
+/** A DATA QUE EXISTE. Espelho que grava o dia em UTC manda leitura da noite com a data de amanhã
+ *  (o do Pulso faz isso, conferido em 03/12). O número é bom; a data, não — e data no futuro num
+ *  censo faz quem lê achar que perdeu um dia. Devolve o dia de Brasília quando a origem vem à
+ *  frente, e `adiantado` diz se houve correção, para a tela poder explicar. */
+const dataQueExiste = (d: string) => (d > hojeBrasilia() ? hojeBrasilia() : d);
+const veioAdiantado = (d: string | null) => !!d && d > hojeBrasilia();
+
 const hora = (iso: string) => new Date(iso).toLocaleTimeString('pt-BR', {
   timeZone: 'America/Sao_Paulo', hour: '2-digit', minute: '2-digit',
 }).replace(':', 'h');
@@ -225,10 +238,12 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       if (recorte.de) q = q.gte('data', recorte.de);
       if (recorte.ate) q = q.lte('data', recorte.ate);
       if (recorte.rede) q = q.eq('rede', recorte.rede);
+      // SÓ O DIA DE HOJE, sempre — não a janela. A soma de janela desta régua é incompleta por
+      // construção (ver o comentário de `PecaDia`), então pedir a janela seria pedir um número que
+      // não se pode mostrar. O dia de hoje é a única pergunta que ela responde inteira.
       let qp = supabase.from('v_mkt_views_marca_rede_dia')
-        .select('marca, rede, data, views_dia, interacoes_dia, pecas_lidas, pecas_com_numero, lido_em, parcial');
-      if (recorte.de) qp = qp.gte('data', recorte.de);
-      if (recorte.ate) qp = qp.lte('data', recorte.ate);
+        .select('marca, rede, data, views_dia, interacoes_dia, pecas_lidas, pecas_com_numero, lido_em, parcial')
+        .eq('data', hojeBrasilia());
       if (recorte.rede) qp = qp.eq('rede', recorte.rede);
       const [c, ct, es, pc] = await Promise.all([
         q,
@@ -442,6 +457,8 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
       saiu7d: total(c.saiu7d, p.saiu7d), seg: total(c.seg, p.seg),
       contas: c.contas + p.contas,
       segDia: [c.segDia, p.segDia].filter((d): d is string => !!d).sort().slice(-1)[0] ?? null,
+      // guardado CRU, sem correção, para a tela poder dizer o que a origem gravou.
+      segNaOrigem: [c.segDia, p.segDia].filter((d): d is string => !!d).sort().slice(-1)[0] ?? null,
       cegas: cl.cegasPorRede, totalCegas: cl.cegas,
       aguardando: cl.aguardandoPorRede, totalAguardando: cl.aguardando,
       // QUEM É JULGÁVEL. Conta que espera a rede fechar o dia não entra nem como "dá número" nem
@@ -475,6 +492,9 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
   }
 
   const janela = recorte.rotulo;
+  // O número do dia aberto só aparece se o recorte CONTÉM hoje. Numa janela do mês passado ele
+  // seria um número verdadeiro respondendo outra pergunta — o pior tipo de número numa tela.
+  const recorteTemHoje = !recorte.ate || recorte.ate >= hojeBrasilia();
 
   return (
     <div className="space-y-3">
@@ -501,7 +521,9 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
             },
             {
               v: faixa.seg == null ? '—' : n(faixa.seg),
-              r: faixa.segDia ? `seguidores em ${br(faixa.segDia)}` : 'seguidores',
+              r: faixa.segDia
+                ? `seguidores em ${br(dataQueExiste(faixa.segDia))}`
+                : 'seguidores',
               f: `${n(faixa.casa.seg)} na casa + ${n(faixa.pulso.seg)} no Pulso · censo do dia, não se soma entre dias`,
             },
             {
@@ -539,21 +561,25 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
               número de hoje chega na coleta de amanhã; por isso o dia corrente aparece vazio.
             </div>
           )}
-          {faixa.pecasCasaViews != null && (
+          {veioAdiantado(faixa.segNaOrigem) && (
+            <div className="text-warning">
+              <span className="text-on-surface">Data adiantada na origem:</span> o espelho do Pulso
+              gravou esta leitura de seguidores com o dia <strong>{br(faixa.segNaOrigem!)}</strong>,
+              que ainda não chegou — ele conta o dia em UTC, então a leitura da noite cai no dia
+              seguinte de Londres. O número é a leitura mais nova e vale; a data mostrada é a de
+              Brasília. Avisado ao Pulso.
+            </div>
+          )}
+          {recorteTemHoje && faixa.pecasCasaViews != null && (
             <div>
-              <span className="text-on-surface">Pelas peças, a casa somou {n(faixa.pecasCasaViews)} views
-              e {n(faixa.pecasCasaInter)} interações neste recorte</span>
-              {faixa.pecasAte && ` · leitura mais nova às ${hora(faixa.pecasAte)}`}. É a <strong>outra
-              régua</strong> — a mesma do Pulso — e <strong>não</strong> se soma com os números de
-              cima: "a rede informa" conta tudo o que a conta ganhou, inclusive peça velha e peça que
-              ninguém mede; "as peças somaram" conta só o ganho das peças que o medidor acompanha.
-              {faixa.casa.views != null && faixa.pecasCasaViews != null && (
-                <> Neste recorte a casa dá {n(faixa.pecasCasaViews)} por uma e {n(faixa.casa.views)} pela
-                outra; <span className="text-on-surface">a diferença ainda não está explicada</span> —
-                pode ser peça fora do medidor, pode ser que o número da conta inclua o que não é peça.
-                Até estar medido, nenhuma das duas corrige a outra.</>
-              )} Serve para o que a régua da rede não responde: <strong>o dia de hoje</strong>, que só
-              fecha amanhã.
+              <span className="text-on-surface">Hoje a casa já somou {n(faixa.pecasCasaViews)} views
+              pelas peças</span>
+              {faixa.pecasAte && `, até a leitura de ${hora(faixa.pecasAte)}`}. É o único número que a
+              casa tem do dia corrente: "as peças somaram" é o que as peças acompanhadas ganharam
+              desde a leitura de ontem, até a hora da última leitura — <strong>não</strong> conta
+              story que sumiu, nem conta peça lida com folga de dias. Os cinco números de cima são de
+              outra régua, "a rede informa", que só fecha o dia no prazo da rede: este{' '}
+              <strong>não</strong> entra naquela soma, e nenhum dos dois corrige o outro.
             </div>
           )}
           {faixa.totalAguardando > 0 && (
@@ -655,9 +681,9 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                     </>
                   )}
                 </div>
-                {q.pecasViews != null && (
+                {recorteTemHoje && q.pecasViews != null && (
                   <div className="text-[11px] text-secondary">
-                    {n(q.pecasViews)} views · as peças somaram
+                    hoje: {n(q.pecasViews)} views · as peças somaram
                     {q.pecasAte && ` · até ${hora(q.pecasAte)}`}
                   </div>
                 )}

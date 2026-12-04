@@ -2778,3 +2778,30 @@ ninguém mede, não número errado"**. Que as duas divergem, eu medi. **Por que*
 ser peça fora do medidor, pode ser que o `views` da conta na Meta conte o que não é peça. A frase
 passou a dizer que a diferença **ainda não está explicada**, e que até estar medida nenhuma das duas
 corrige a outra. Fica como pergunta aberta ao MKT.
+
+### 00h05 (04/12) — a régua das peças só responde o dia aberto, e eu a tinha ligado para a janela
+O MKT mediu e consertou dois defeitos da régua por peça (migration 20261203_08). **Reconferido aqui
+depois do conserto deles:**
+- a soma de 30 dias caiu de **31.347 para 16.781** — o resto era despejo: peça lida com folga de
+  dias punha o ganho de três semanas num dia só (os **11.948 views** da Lancaster em 28/11, de um
+  Reel sem leitura de 07/11 a 28/11; o pico deixou de existir, o maior dia agora é 2.032);
+- as interações caíram de **4.829 para 377** e deixaram de "inverter" contra a rede (2.332) — a
+  inversão que eu reportei era defeito deles, não fato;
+- dia cuja leitura anterior não é da véspera agora vem **nulo de propósito** (16/11, por exemplo).
+
+Logo **a soma de janela desta régua é incompleta por construção**, e eu a tinha posto na tela às
+23h20 para a janela inteira, com comparação contra a régua da rede. Errado duas vezes. Agora ela
+mostra **só o dia de hoje**, sempre, e só aparece se o recorte contém hoje — numa janela do mês
+passado seria um número verdadeiro respondendo outra pergunta.
+A comparação entre as duas réguas **saiu da tela**. E a diferença deixou de ser mistério: o `views`
+por conta da Meta é **métrica de conta** (IG `views` total_value, FB `page_media_view`) — entra
+story da equipe, entra peça velha, e é uma leitura por dia fechado. Duas perguntas, não duas
+respostas para a mesma. A frase na tela é a que o MKT propôs.
+
+### 00h05 — censo com data no futuro
+Também do MKT: a faixa dizia **"6.020 seguidores em 04/12"** às 21h de 03/12. Conferido direto no
+espelho do Pulso (`v_seguidores_pulso_dias`): há linhas com `dia = 2026-12-04` carregando os
+**mesmos valores** de 03/12 — o app do Pulso conta o dia em **UTC**, então a leitura da noite cai no
+dia seguinte de Londres. O número é a leitura mais fresca e vale; a data é que não existe ainda.
+Não descartei a linha (perderia a leitura nova) nem a remapeei para hoje (somaria duas vezes no
+censo): a tela mostra a leitura, **diz a data de Brasília** e avisa o motivo, nomeando a origem.
