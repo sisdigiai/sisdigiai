@@ -495,6 +495,11 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
   // O número do dia aberto só aparece se o recorte CONTÉM hoje. Numa janela do mês passado ele
   // seria um número verdadeiro respondendo outra pergunta — o pior tipo de número numa tela.
   const recorteTemHoje = !recorte.ate || recorte.ate >= hojeBrasilia();
+  // A JANELA É SÓ O DIA ABERTO? É quando a régua da rede não tem nada a dizer (`casa.views` nulo) e
+  // a das peças tem. Aí ela assume o número grande, nos dois pedaços, e a soma é de uma régua só.
+  const peloDia = recorteTemHoje && faixa.casa.views == null && faixa.pecasCasaViews != null;
+  const total = (a: number | null, b: number | null) =>
+    a == null && b == null ? null : (a ?? 0) + (b ?? 0);
 
   return (
     <div className="space-y-3">
@@ -506,14 +511,22 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
         <div className="grid grid-cols-2 md:grid-cols-5 divide-x divide-outline/10">
           {[
             {
-              v: n(faixa.views),
-              r: faixa.soParte ? `views no período · só ${faixa.soParte}` : 'views no período',
-              f: `${n(faixa.casa.views)} a rede informa + ${n(faixa.pulso.views)} as peças somaram`,
+              v: n(peloDia ? total(faixa.pecasCasaViews, faixa.pulso.views) : faixa.views),
+              r: peloDia
+                ? `views hoje · as peças somaram${faixa.pecasAte ? ` · até ${hora(faixa.pecasAte)}` : ''}`
+                : 'views no período',
+              f: peloDia
+                ? `${n(faixa.pecasCasaViews)} na casa + ${n(faixa.pulso.views)} no Pulso · mesma régua, por isso soma`
+                : `${n(faixa.casa.views)} a rede informa + ${n(faixa.pulso.views)} as peças somaram`,
             },
             {
-              v: n(faixa.inter),
-              r: faixa.soParte ? `interações no período · só ${faixa.soParte}` : 'interações no período',
-              f: `${n(faixa.casa.inter)} a rede informa + ${n(faixa.pulso.inter)} as peças somaram`,
+              v: n(peloDia ? total(faixa.pecasCasaInter, faixa.pulso.inter) : faixa.inter),
+              r: peloDia
+                ? 'interações hoje · as peças somaram'
+                : 'interações no período',
+              f: peloDia
+                ? `${n(faixa.pecasCasaInter)} na casa + ${n(faixa.pulso.inter)} no Pulso · mesma régua, por isso soma`
+                : `${n(faixa.casa.inter)} a rede informa + ${n(faixa.pulso.inter)} as peças somaram`,
             },
             {
               v: n(faixa.saiu7d), r: 'saídas em 7 dias',
@@ -570,16 +583,22 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
               Brasília. Avisado ao Pulso.
             </div>
           )}
-          {recorteTemHoje && faixa.pecasCasaViews != null && (
+          {peloDia ? (
+            <div>
+              <span className="text-on-surface">Hoje os números de cima são "as peças somaram"</span>, nos
+              dois pedaços — o que as peças acompanhadas ganharam desde a leitura de ontem, até a hora
+              da última leitura. A régua é a mesma na casa e no Pulso, e por isso a soma vale. O que
+              ela <strong>não</strong> conta: story que sumiu, e peça lida com folga de dias. A outra
+              régua, "a rede informa", ainda não tem nada a dizer de hoje — ela fecha o dia no prazo
+              da rede, e aí volta a ser o número de cima.
+            </div>
+          ) : recorteTemHoje && faixa.pecasCasaViews != null && (
             <div>
               <span className="text-on-surface">Hoje a casa já somou {n(faixa.pecasCasaViews)} views
               pelas peças</span>
-              {faixa.pecasAte && `, até a leitura de ${hora(faixa.pecasAte)}`}. É o único número que a
-              casa tem do dia corrente: "as peças somaram" é o que as peças acompanhadas ganharam
-              desde a leitura de ontem, até a hora da última leitura — <strong>não</strong> conta
-              story que sumiu, nem conta peça lida com folga de dias. Os cinco números de cima são de
-              outra régua, "a rede informa", que só fecha o dia no prazo da rede: este{' '}
-              <strong>não</strong> entra naquela soma, e nenhum dos dois corrige o outro.
+              {faixa.pecasAte && `, até a leitura de ${hora(faixa.pecasAte)}`}. É outra régua, a mesma
+              do Pulso: o ganho das peças acompanhadas desde a leitura de ontem. <strong>Não</strong>{' '}
+              entra na soma de cima, que é "a rede informa" — e nenhuma das duas corrige a outra.
             </div>
           )}
           {faixa.totalAguardando > 0 && (
@@ -658,13 +677,20 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                   {semFila && <Selo tom="atencao">fila vazia</Selo>}
                   {semFolego && <Selo tom="mudo">fôlego não medido</Selo>}
                   {emDia && <Selo tom="ok">em dia</Selo>}
-                  {q.views == null && <Selo tom="mudo">sem número no período</Selo>}
+                  {q.views == null && q.pecasViews == null && (
+                    <Selo tom="mudo">sem número no período</Selo>
+                  )}
                 </div>
                 <div className="flex items-end justify-between gap-2">
                   <div>
-                    <div className="text-[24px] text-on-surface leading-none">{n(q.views)}</div>
+                    {/* Enquanto a rede não fecha o dia, quem vale o 24px é o número que existe. */}
+                    <div className="text-[24px] text-on-surface leading-none">
+                      {n(q.views == null && q.pecasViews != null ? q.pecasViews : q.views)}
+                    </div>
                     <div className="text-[11px] text-muted mt-1">
-                      views · {q.fonte === 'rede' ? 'a rede informa' : 'as peças somaram'}
+                      views · {q.views == null && q.pecasViews != null
+                        ? `as peças somaram${q.pecasAte ? ` hoje, até ${hora(q.pecasAte)}` : ' hoje'}`
+                        : q.fonte === 'rede' ? 'a rede informa' : 'as peças somaram'}
                     </div>
                   </div>
                   <Linha serie={q.serie} cor={corDaRede(q.redes.length === 1 ? q.redes[0] : '')} />
@@ -683,8 +709,10 @@ export default function Panorama({ recorte, recarga = 0 }: { recorte: Recorte; r
                 </div>
                 {recorteTemHoje && q.pecasViews != null && (
                   <div className="text-[11px] text-secondary">
-                    hoje: {n(q.pecasViews)} views · as peças somaram
-                    {q.pecasAte && ` · até ${hora(q.pecasAte)}`}
+                    {q.views == null
+                      ? 'a rede informa: sem número até ela fechar o dia'
+                      : `hoje: ${n(q.pecasViews)} views · as peças somaram${
+                        q.pecasAte ? ` · até ${hora(q.pecasAte)}` : ''}`}
                   </div>
                 )}
                 {q.diasSemNumero > 0 && (

@@ -2828,3 +2828,16 @@ espelho do Pulso (`v_seguidores_pulso_dias`): há linhas com `dia = 2026-12-04` 
 dia seguinte de Londres. O número é a leitura mais fresca e vale; a data é que não existe ainda.
 Não descartei a linha (perderia a leitura nova) nem a remapeei para hoje (somaria duas vezes no
 censo): a tela mostra a leitura, **diz a data de Brasília** e avisa o motivo, nomeando a origem.
+
+### 21h25 — o dono olhou com "hoje" e disse que não apareceu nada; estava certo
+A tela tinha o número do dia, mas escondido: o grande mostrava **1.717 "só o Pulso"**, os 8 cartões
+da casa mostravam **"—" em 24px**, e os **646** da casa viviam num parágrafo e numa linha de 11px.
+Número certo em letra miúda ao lado de um "—" em letra grande é tela que esconde.
+Agora, **em janela que é só o dia aberto**, o número grande é o da régua que responde: views
+**2.363 hoje** (646 na casa + 1.717 no Pulso), rótulo "views hoje · as peças somaram · até HHhMM".
+E o cartão da marca mostra **360** em 24px em vez de "—", com "a rede informa: sem número até ela
+fechar o dia" na linha miúda — os dois trocaram de lugar, não de nome.
+**A soma vale, e é o ponto:** quando a rede não fechou o dia, os **dois** pedaços estão na régua das
+peças — a casa pela `v_mkt_views_marca_rede_dia`, o Pulso pelo espelho dele. Não é a mistura que eu
+evitei às 20h58 (rede + peças); é o caso em que a mistura não existe. Em janela com dia fechado nada
+muda: lá a régua da rede responde e continua no número grande.
