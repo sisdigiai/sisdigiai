@@ -43,7 +43,9 @@ export interface Painel { riscos?: Risco[]; abas: AbaPainel[]; atualizado_em?: s
 // executa nada: o que sai da casa, move dinheiro ou cria cadastro continua pedindo a palavra no canal de cada um.
 export interface Ok { chave: string; por: string; em: string }
 export interface ItemComOk { chave: string; titulo: string; fila: string; quem?: string; condicao?: string; aba: { id: string; nome: string } }
-export interface ControleOk { oks: Ok[]; pode: boolean; gravando: string | null; dar: (chave: string, ok: boolean) => void }
+// `gravando` é o conjunto das chaves com gravação em curso: cada botão trava SOZINHO. Travar todos enquanto um
+// grava fazia o clique seguinte se perder sem aviso (03/12/2026: o dono clicou em várias peças e só uma gravou).
+export interface ControleOk { oks: Ok[]; pode: boolean; gravando: ReadonlySet<string>; dar: (chave: string, ok: boolean) => void }
 export const OkContexto = createContext<ControleOk | null>(null);
 export const diaDoOk = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
 
@@ -71,9 +73,9 @@ function BotaoOk({ chave }: { chave: string }) {
     <div className="flex flex-wrap items-center gap-2 pt-1">
       {dado && <SeloTom tom="bom">{c.pode ? 'ok teu' : 'ok do dono'} em {diaDoOk(dado.em)}</SeloTom>}
       {c.pode ? (
-        <button type="button" disabled={c.gravando !== null} aria-pressed={!!dado} onClick={() => c.dar(chave, !dado)}
+        <button type="button" disabled={c.gravando.has(chave)} aria-pressed={!!dado} onClick={() => c.dar(chave, !dado)}
                 className={`${botao} ${dado ? 'border-outline/30 text-on-surface-variant hover:bg-surface-highest' : 'border-action bg-action text-on-action'}`}>
-          {c.gravando === chave ? 'gravando…' : dado ? 'Tirar o ok' : 'Dar ok'}
+          {c.gravando.has(chave) ? 'gravando…' : dado ? 'Tirar o ok' : 'Dar ok'}
         </button>
       ) : !dado && <span className="text-[11px] text-muted">sem ok do dono</span>}
     </div>

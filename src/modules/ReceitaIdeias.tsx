@@ -117,12 +117,18 @@ export default function ReceitaIdeias({ slug, aba }: { slug: string | null; aba:
   const [ideias, setIdeias] = useState<Ideia[] | null>(null);
   const [erro, setErro] = useState<string | null>(null);
 
-  const carregar = () =>
-    supabase.from('v_receita_ideias').select('*').order('ordem').then(({ data, error }) => {
+  // Várias gravações seguidas pedem várias leituras; só a ÚLTIMA pedida entra na tela. Sem isto, uma leitura
+  // antiga que chegasse depois apagaria da tela um ok que já está no banco.
+  const ultimaLeitura = useRef(0);
+  const carregar = () => {
+    const esta = ++ultimaLeitura.current;
+    return supabase.from('v_receita_ideias').select('*').order('ordem').then(({ data, error }) => {
+      if (esta !== ultimaLeitura.current) return;
       if (error) { setErro(error.message); return; }
       setErro(null);
       setIdeias((data ?? []) as Ideia[]);
     });
+  };
 
   useEffect(() => { carregar(); }, []);
 
@@ -268,7 +274,7 @@ function Ficha({ ideia, aba, emFoco, aoGravar }: { ideia: Ideia; aba: string | n
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [pacotes, setPacotes] = useState<{ slug: string; titulo: string }[]>([]);
-  const [okGravando, setOkGravando] = useState<string | null>(null);
+  const [okGravando, setOkGravando] = useState<ReadonlySet<string>>(new Set());
   const [erroOk, setErroOk] = useState<string | null>(null);
   const topo = useRef<HTMLDivElement>(null);
   // O papel vem do banco (iam.users, pela RPC do AuthContext). Os dois nomes são os que `is_super_admin()` aceita.
@@ -303,11 +309,12 @@ function Ficha({ ideia, aba, emFoco, aoGravar }: { ideia: Ideia; aba: string | n
   };
 
   const darOk = async (chave: string, ok: boolean) => {
-    setOkGravando(chave);
+    // Cada chave trava só o próprio botão: o dono dá ok em várias peças em seguida, sem esperar a anterior.
+    setOkGravando((s) => new Set(s).add(chave));
     setErroOk(null);
     const { error } = await supabase.rpc('rpc_receita_dar_ok', { p_slug: ideia.slug, p_chave: chave, p_ok: ok });
     if (error) setErroOk(error.message); else await aoGravar();
-    setOkGravando(null);
+    setOkGravando((s) => { const n = new Set(s); n.delete(chave); return n; });
   };
   const oks = ideia.oks ?? [];
   const oferecidos = itensComOk(ideia.painel);

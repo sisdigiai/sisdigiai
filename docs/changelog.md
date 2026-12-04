@@ -2,6 +2,18 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), simplificado.
 
+## 2026-12-03 — O botão "Dar ok" trava sozinho, não todos juntos (Receita)
+
+**O dono deu ok em várias peças da D56 às 22h09 e só uma gravou** ("Sistema do balcão"). No banco e na tela,
+uma linha; nenhum erro. Causa provável, não reproduzida por mim (não clico em ok): enquanto um ok gravava,
+os dez botões ficavam travados até a ficha recarregar, e clique em botão travado se perde sem aviso.
+
+- `ReceitaPainel.tsx`, `ReceitaIdeias.tsx`: a gravação em curso é um conjunto de chaves; cada botão trava só a
+  si mesmo. Dá para clicar em várias peças em seguida.
+- `ReceitaIdeias.tsx`: com várias leituras seguidas, só a última pedida entra na tela. Sem isso, uma leitura
+  antiga que chegasse depois apagaria da tela um ok que já está no banco.
+- Banco sem mudança.
+
 ## 2026-12-03 — O ok do dono em item da ficha de ideia vira dado (Receita)
 
 **Regra do dono no canal do Agente de Receita, em 03/12:** "o ok só registra a decisão e libera o agente".
