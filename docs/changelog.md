@@ -2,6 +2,29 @@
 
 Formato: [Keep a Changelog](https://keepachangelog.com/pt-BR/1.1.0/), simplificado.
 
+## 2026-12-03 — O ok do dono em item da ficha de ideia vira dado (Receita)
+
+**Regra do dono no canal do Agente de Receita, em 03/12:** "o ok só registra a decisão e libera o agente".
+O que sai da casa, move dinheiro ou cria cadastro continua pedindo a palavra dele no canal de cada um. Feito
+pelo Receita, direto no `main`, como a regra da página Receita permite.
+
+- **Migration `282`** (aplicada e espelhada): tabela `receita.ideia_ok` (ideia, chave, quem, quando), coluna
+  `oks` no fim de `v_receita_ideias` (continua invoker) e `rpc_receita_dar_ok(slug, chave, ok)`. O portão é
+  `is_super_admin()`, lido de `iam.users` (hoje um login ativo, o do dono); **a carga e os agentes são
+  recusados**. Só se dá ok em item que o painel da ideia oferece (cartão com `ok`). As cargas regravam ficha,
+  passos e painel sem tocar no ok. Seis provas dentro dela; na quinta, o papel do dono é simulado só dentro da
+  transação, numa ideia de prova que é apagada. A tabela nasceu vazia: nenhuma decisão real foi criada.
+- **Tela** (`ReceitaPainel.tsx`, `ReceitaIdeias.tsx`): cartão de quadro com `ok` ganha o botão "Dar ok" (ou
+  "Tirar o ok", com a data) para quem tem o papel; os demais leem "sem ok do dono" ou o selo. Cada item com ok
+  vira um cartão em "Na fila dos agentes" no quadro de andamento, com quem faz e o que ainda segura. Embaixo do
+  quadro, quantos itens têm ok, onde estão os botões e a regra por extenso.
+- **O ok não executa nada:** não muda estado de passo, não chama outro sistema, não avisa ninguém. Quem lê é
+  o Receita e leva ao agente da peça.
+- **Não entrou:** botão em passo de sim ou não. Os passos do dono de hoje pedem resposta escrita; quando houver
+  um de sim ou não, o passo ganha chave e o mesmo botão.
+- **Painel da D56:** as dez peças de "O que levar" passaram a ser itens com ok
+  (`Cockpit/receita/paineis/operacao-lancaster-em-outras-lojas.json`; formato em `LEIA.md` na mesma pasta).
+
 ## 2026-12-03 — A ficha de cada ideia da Receita vira página em abas, com quadro de andamento e painel
 
 **Pedido do dono no canal do Agente de Receita, em 03/12.** Ele leu a ficha D56 e disse "muita informação

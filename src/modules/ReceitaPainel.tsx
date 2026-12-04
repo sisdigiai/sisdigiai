@@ -1,5 +1,6 @@
+import { createContext, useContext } from 'react';
 import { AlertTriangle } from 'lucide-react';
-import { Barra, Coluna, Funil, Quadro, foco } from './ReceitaUI';
+import { Barra, Coluna, Funil, Quadro, botao, foco } from './ReceitaUI';
 
 // O painel de uma ideia da Receita (migration 281; pedido do dono em 03/12/2026).
 //
@@ -18,6 +19,9 @@ import { Barra, Coluna, Funil, Quadro, foco } from './ReceitaUI';
 export type Tom = 'neutro' | 'bom' | 'atencao' | 'ruim' | 'segunda' | 'previsto';
 interface Medida { rotulo: string; valor: number; texto: string; tom?: Tom }
 interface Base { titulo?: string; fonte?: string; selos?: { titulo?: string; itens: string[] } }
+// Cartão de quadro com `ok` é item que o Receita OFERECE à decisão do dono (migration 282). `fila` é o cartão
+// que nasce no quadro de andamento depois do ok; `quem` é quem o faz; `condicao` é o que ainda o segura.
+interface CartaoQuadro { titulo: string; pares?: [string, string][]; ok?: string; fila?: string; quem?: string; condicao?: string }
 export type Bloco = Base & (
   | { tipo: 'texto'; texto: string }
   | { tipo: 'lista'; itens: string[] }
@@ -26,13 +30,55 @@ export type Bloco = Base & (
   | { tipo: 'funil'; degraus: { rotulo: string; n: number }[] }
   | { tipo: 'medidor'; itens: { feito: number; total: number; rotulo: string; tom?: Tom }[] }
   | { tipo: 'cartoes'; itens: { titulo: string; texto?: string; rodape?: string; tom?: Tom }[] }
-  | { tipo: 'quadro'; colunas: { titulo: string; tom?: Tom; cartoes: { titulo: string; pares?: [string, string][] }[] }[] }
+  | { tipo: 'quadro'; colunas: { titulo: string; tom?: Tom; cartoes: CartaoQuadro[] }[] }
   | { tipo: 'lado'; blocos: Bloco[] }
   | { tipo: 'detalhe'; nome: string; selo?: { tom?: Tom; texto: string }; numero: string; rotulo: string; aberto?: boolean; blocos: Bloco[] }
 );
 export interface Risco { tom: 'ruim' | 'atencao'; titulo: string; texto: string; fonte?: string }
 export interface AbaPainel { id: string; nome: string; conta: string; pergunta: string; numero?: string; frase?: string; blocos: Bloco[] }
 export interface Painel { riscos?: Risco[]; abas: AbaPainel[]; atualizado_em?: string }
+
+// O OK DO DONO (migration 282; regra dele em 03/12/2026: "o ok só registra a decisão e libera o agente").
+// O botão só aparece para o papel que o banco aceita; quem recusa de verdade é a RPC, não esta tela. O ok não
+// executa nada: o que sai da casa, move dinheiro ou cria cadastro continua pedindo a palavra no canal de cada um.
+export interface Ok { chave: string; por: string; em: string }
+export interface ItemComOk { chave: string; titulo: string; fila: string; quem?: string; condicao?: string; aba: { id: string; nome: string } }
+export interface ControleOk { oks: Ok[]; pode: boolean; gravando: string | null; dar: (chave: string, ok: boolean) => void }
+export const OkContexto = createContext<ControleOk | null>(null);
+export const diaDoOk = (iso: string) => new Date(iso).toLocaleDateString('pt-BR', { timeZone: 'America/Sao_Paulo' });
+
+// Todos os itens que o painel oferece ao ok, na ordem em que aparecem, com a aba onde está o botão.
+export function itensComOk(painel: Painel | null): ItemComOk[] {
+  if (!painel) return [];
+  const achados: ItemComOk[] = [];
+  const varre = (blocos: Bloco[], aba: { id: string; nome: string }) => blocos.forEach((b) => {
+    if (b.tipo === 'lado' || b.tipo === 'detalhe') varre(b.blocos, aba);
+    else if (b.tipo === 'quadro') {
+      b.colunas.forEach((c) => c.cartoes.forEach((x) => {
+        if (x.ok) achados.push({ chave: x.ok, titulo: x.titulo, fila: x.fila ?? x.titulo, quem: x.quem, condicao: x.condicao, aba });
+      }));
+    }
+  });
+  painel.abas.forEach((a) => varre(a.blocos, { id: a.id, nome: a.nome }));
+  return achados;
+}
+
+function BotaoOk({ chave }: { chave: string }) {
+  const c = useContext(OkContexto);
+  if (!c) return null;
+  const dado = c.oks.find((o) => o.chave === chave);
+  return (
+    <div className="flex flex-wrap items-center gap-2 pt-1">
+      {dado && <SeloTom tom="bom">{c.pode ? 'ok teu' : 'ok do dono'} em {diaDoOk(dado.em)}</SeloTom>}
+      {c.pode ? (
+        <button type="button" disabled={c.gravando !== null} aria-pressed={!!dado} onClick={() => c.dar(chave, !dado)}
+                className={`${botao} ${dado ? 'border-outline/30 text-on-surface-variant hover:bg-surface-highest' : 'border-action bg-action text-on-action'}`}>
+          {c.gravando === chave ? 'gravando…' : dado ? 'Tirar o ok' : 'Dar ok'}
+        </button>
+      ) : !dado && <span className="text-[11px] text-muted">sem ok do dono</span>}
+    </div>
+  );
+}
 
 // Classe escrita inteira, não montada: o Tailwind só gera o que encontra literal no código.
 const PREENCHE: Record<Tom, string> = {
@@ -241,6 +287,7 @@ function Corpo({ b }: { b: Exclude<Bloco, { tipo: 'lado' | 'detalhe' }> }) {
                       ))}
                     </dl>
                   )}
+                  {x.ok && <BotaoOk chave={x.ok} />}
                 </li>
               ))}
             </Coluna>

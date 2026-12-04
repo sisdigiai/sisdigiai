@@ -1,8 +1,9 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { AlertTriangle, ArrowLeft, Crosshair, Lightbulb, ListChecks } from 'lucide-react';
 import { supabase } from '../lib/supabase';
+import { useAuth } from '../contexts/AuthContext';
 import { Barra, Coluna, ComoLer, Quadro, Tile, diaEscrito, diasAte, emDias, hojeBrt } from './ReceitaUI';
-import { AbaDoPainel, Riscos, type Painel, type Risco } from './ReceitaPainel';
+import { AbaDoPainel, OkContexto, Riscos, diaDoOk, itensComOk, type ItemComOk, type Ok, type Painel, type Risco } from './ReceitaPainel';
 
 // Aba Ideias da página Receita (migration 224; pedido do dono em 11/11/2026).
 //
@@ -23,6 +24,10 @@ import { AbaDoPainel, Riscos, type Painel, type Risco } from './ReceitaPainel';
 // o andamento: um quadro que se arruma sozinho pelo estado gravado de cada passo; ninguém arrasta cartão.
 // Ideia com painel gravado ganha as abas do painel (`ReceitaPainel.tsx`); ideia sem painel ganha uma aba por
 // seção da ficha. Nada do que a ficha mostrava saiu: o texto inteiro e a escolha estão na última aba.
+//
+// O OK DO DONO (migration 282; regra dele em 03/12/2026: "o ok só registra a decisão e libera o agente"): item
+// que o painel oferece (cartão com `ok`) ganha o botão; com o ok, nasce um cartão na fila dos agentes. O ok não
+// executa nada e não muda estado de passo. Só o papel que o banco aceita vê o botão; a recusa é da RPC.
 
 interface Item { tipo: 'p' | 'li'; texto: string }
 interface SecaoFicha { titulo: string; itens: Item[] }
@@ -39,6 +44,7 @@ interface Ideia {
   escolha_por: string | null; escolha_em: string | null; atualizado_em: string;
   passos: Passo[];
   painel: Painel | null;
+  oks: Ok[];
 }
 
 // Classe escrita inteira, não montada: o Tailwind só gera o que encontra literal no código.
@@ -262,13 +268,19 @@ function Ficha({ ideia, aba, emFoco, aoGravar }: { ideia: Ideia; aba: string | n
   const [gravando, setGravando] = useState(false);
   const [erro, setErro] = useState<string | null>(null);
   const [pacotes, setPacotes] = useState<{ slug: string; titulo: string }[]>([]);
+  const [okGravando, setOkGravando] = useState<string | null>(null);
+  const [erroOk, setErroOk] = useState<string | null>(null);
   const topo = useRef<HTMLDivElement>(null);
+  // O papel vem do banco (iam.users, pela RPC do AuthContext). Os dois nomes são os que `is_super_admin()` aceita.
+  const { role } = useAuth();
+  const podeOk = role === 'super_admin' || role === 'founder';
 
   // Abrir a ficha a partir de um card lá embaixo deixaria a tela no meio do texto.
   useEffect(() => {
     topo.current?.scrollIntoView({ block: 'start' });
     setNota(ideia.escolha_nota ?? '');
     setErro(null);
+    setErroOk(null);
   }, [ideia.slug]);
 
   // Pacotes que detalham esta ideia (225). Quem liga os dois é a carga dos pacotes, na coluna `ideias`.
@@ -289,6 +301,16 @@ function Ficha({ ideia, aba, emFoco, aoGravar }: { ideia: Ideia; aba: string | n
     if (error) setErro(error.message); else await aoGravar();
     setGravando(false);
   };
+
+  const darOk = async (chave: string, ok: boolean) => {
+    setOkGravando(chave);
+    setErroOk(null);
+    const { error } = await supabase.rpc('rpc_receita_dar_ok', { p_slug: ideia.slug, p_chave: chave, p_ok: ok });
+    if (error) setErroOk(error.message); else await aoGravar();
+    setOkGravando(null);
+  };
+  const oks = ideia.oks ?? [];
+  const oferecidos = itensComOk(ideia.painel);
 
   const botao = 'min-h-[44px] border px-3 font-mono text-[10px] uppercase tracking-wider disabled:opacity-50 '
     + 'focus-visible:outline focus-visible:outline-2 focus-visible:outline-action';
@@ -379,7 +401,7 @@ function Ficha({ ideia, aba, emFoco, aoGravar }: { ideia: Ideia; aba: string | n
 
   // As abas: o andamento primeiro; depois as do painel (ou uma por seção da ficha); por último a ficha e a escolha.
   const abas: { id: string; nome: string; conta: string; corpo: React.ReactNode }[] = [
-    { id: 'anda', nome: 'O que anda', corpo: <Passos passos={ideia.passos} />,
+    { id: 'anda', nome: 'O que anda', corpo: <Passos passos={ideia.passos} oferecidos={oferecidos} oks={oks} base={base} />,
       conta: ideia.passos.length ? `${feitos} de ${ideia.passos.length} feitos` : 'sem passos' },
     ...(painel
       ? painel.abas.map((a) => ({ id: a.id, nome: a.nome, conta: a.conta, corpo: <AbaDoPainel aba={a} /> }))
@@ -421,7 +443,15 @@ function Ficha({ ideia, aba, emFoco, aoGravar }: { ideia: Ideia; aba: string | n
             </a>
           ))}
         </nav>
-        {atual.corpo}
+        {erroOk && (
+          <p className="flex items-start gap-2 text-[13px] text-danger" role="alert">
+            <AlertTriangle className="w-4 h-4 mt-0.5 shrink-0" aria-hidden="true" />
+            <span>O ok não foi gravado: {erroOk}. O que aparece abaixo é o que está no banco.</span>
+          </p>
+        )}
+        <OkContexto.Provider value={{ oks, pode: podeOk, gravando: okGravando, dar: darOk }}>
+          {atual.corpo}
+        </OkContexto.Provider>
       </div>
 
       <p className="font-mono text-[9px] uppercase tracking-wider text-muted tabular-nums">
@@ -480,9 +510,24 @@ function LinhaProximo({ passos }: { passos: Passo[] }) {
   );
 }
 
-// O QUADRO: quatro colunas que se arrumam pelo estado gravado de cada passo. Não há arrastar nem botão aqui:
-// quem muda o estado é o Receita, pela carga. O "ok" do dono por passo ainda não existe nesta tela.
+// O QUADRO: quatro colunas que se arrumam pelo estado gravado de cada passo e pelo ok do dono. Não há arrastar
+// aqui: quem muda o estado do passo é o Receita, pela carga; o ok se dá no cartão do item, na aba do painel, e
+// faz nascer um cartão na fila dos agentes. Passo de sim ou não com botão próprio ainda não existe: os passos
+// do dono de hoje pedem resposta escrita.
 const LARGURA_COLUNA = 'min-w-[230px] flex-1';
+
+function CartaoLiberado({ item, ok }: { item: ItemComOk; ok: Ok }) {
+  return (
+    <li className="space-y-1.5 p-3">
+      <p className="text-[13px] font-semibold text-on-surface">{item.fila}</p>
+      <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-[11px] text-on-surface-variant">
+        {item.quem && <Selo>{item.quem}</Selo>}
+        <Selo classe={ESTADO_PASSO.feito.classe}>ok do dono em {diaDoOk(ok.em)}</Selo>
+        {item.condicao && <Selo classe={ESTADO_PASSO.travado.classe}>{item.condicao}</Selo>}
+      </div>
+    </li>
+  );
+}
 
 function Cartao({ p, hoje, comQuem = true }: { p: Passo; hoje: string; comQuem?: boolean }) {
   const falta = p.prazo && p.estado !== 'feito' ? diasAte(p.prazo, hoje) : null;
@@ -503,8 +548,14 @@ function Cartao({ p, hoje, comQuem = true }: { p: Passo; hoje: string; comQuem?:
   );
 }
 
-function Passos({ passos }: { passos: Passo[] }) {
+function Passos({ passos, oferecidos, oks, base }: { passos: Passo[]; oferecidos: ItemComOk[]; oks: Ok[]; base: string }) {
   const hoje = hojeBrt();
+  // Item oferecido que já tem o ok do dono: vira cartão na fila dos agentes.
+  const liberados = oferecidos.flatMap((item) => {
+    const ok = oks.find((o) => o.chave === item.chave);
+    return ok ? [{ item, ok }] : [];
+  });
+  const abasDoOk = [...new Map(oferecidos.map((i) => [i.aba.id, i.aba])).values()];
   const feitos = passos.filter((p) => p.estado === 'feito');
   const abertos = passos.filter((p) => p.estado !== 'feito');
   const teus = abertos.filter((p) => p.quem === 'dono');
@@ -552,8 +603,9 @@ function Passos({ passos }: { passos: Passo[] }) {
             <Coluna titulo="Espera a tua palavra" n={teus.length} tom="atencao" largura={LARGURA_COLUNA} vazio="nada espera por ti">
               {teus.map((p) => <Cartao key={p.ordem} p={p} hoje={hoje} comQuem={false} />)}
             </Coluna>
-            <Coluna titulo="Na fila dos agentes" n={fila.length} largura={LARGURA_COLUNA} vazio="fila vazia">
+            <Coluna titulo="Na fila dos agentes" n={fila.length + liberados.length} largura={LARGURA_COLUNA} vazio="fila vazia">
               {fila.map((p) => <Cartao key={p.ordem} p={p} hoje={hoje} />)}
+              {liberados.map(({ item, ok }) => <CartaoLiberado key={item.chave} item={item} ok={ok} />)}
             </Coluna>
             <Coluna titulo="Em andamento" n={andando.length} largura={LARGURA_COLUNA} vazio="nada em andamento">
               {andando.map((p) => <Cartao key={p.ordem} p={p} hoje={hoje} />)}
@@ -563,8 +615,23 @@ function Passos({ passos }: { passos: Passo[] }) {
             </Coluna>
           </Quadro>
 
+          {oferecidos.length > 0 && (
+            <p className="max-w-3xl text-[13px] text-on-surface-variant">
+              <strong className="font-semibold tabular-nums text-on-surface">{liberados.length} de {oferecidos.length}</strong>{' '}
+              itens com o ok do dono. Os botões estão em{' '}
+              {abasDoOk.map((a, k) => (
+                <span key={a.id}>
+                  {k > 0 && ' e '}
+                  <a href={`${base}/${a.id}`} className="underline hover:text-on-surface focus-visible:outline focus-visible:outline-2 focus-visible:outline-action">“{a.nome}”</a>
+                </span>
+              ))}
+              . O ok registra a decisão e libera o agente; o que sai da casa, move dinheiro ou cria cadastro continua
+              pedindo a palavra do dono no canal de cada um.
+            </p>
+          )}
+
           <p className="font-mono text-[9px] uppercase tracking-wider text-muted tabular-nums">
-            passos gravados pelo Receita{gravado ? ` em ${quando(gravado)}` : ''} · a coluna vem do estado gravado; ninguém arrasta cartão
+            passos gravados pelo Receita{gravado ? ` em ${quando(gravado)}` : ''} · a coluna vem do estado gravado e do ok do dono; ninguém arrasta cartão
           </p>
 
           <ComoLer titulo="Ver os passos em lista, na ordem">
