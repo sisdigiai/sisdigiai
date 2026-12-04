@@ -2703,7 +2703,7 @@ conta, não peça a peça — e a Produção deles sai da lousa da casa, pelas c
 Fôlego e ritmo saíam com ponto ("53.4 dias", "8.29 por dia") porque iam para a tela crus. Agora
 passam pelo formatador de pt-BR, com uma casa.
 
-### 21h30 — o MKT ligou o TikTok e uma frase minha ficou falsa em três horas
+### 20h20 — o MKT ligou o TikTok e uma frase minha ficou falsa em três horas
 Às 19h a faixa dizia, com todas as letras, que "o TikTok é medido por peça desde 17/11 e esse
 número ainda não vira leitura da conta — está na fila do MKT". Às 21h20 o MKT publicou a leitura
 por conta, com o "pode" do dono. Conferido aqui: `v_mkt_conta_dia` tem **86 leituras de TikTok, 7
@@ -2716,7 +2716,7 @@ rede nem data — **"conta cega não é conta parada: ela publica e ninguém med
 da Mello, que é conta do Limelight e não tem credencial no MKT.
 Também corrigida a concordância no singular ("1 conta … não dá número").
 
-### 22h10 — "conta cega" disparava sobre dia que a rede ainda não fechou
+### 20h40 — "conta cega" disparava sobre dia que a rede ainda não fechou
 Achado do MKT, conferido aqui antes de mexer: com o recorte **hoje**, a faixa acusava **27 contas
 cegas** (8 facebook, 8 instagram, 6 youtube, 5 tiktok) e **nenhuma estava cega**. Medido em
 `v_mkt_conta_dia`: hoje **nenhuma** conta deu número porque **nenhuma rede fechou o dia** —
@@ -2735,7 +2735,7 @@ mostrava **1.472 views** e logo abaixo **"— a rede informa + 1.472 as peças s
 lia o `null` da casa como zero, então **o Pulso assinava sozinho como "toda a casa"**. O rótulo
 passou a dizer qual parte respondeu: *"views no período · só o Pulso"*.
 
-### 22h25 — o mesmo buraco contado duas vezes na mesma frase
+### 20h44 — o mesmo buraco contado duas vezes na mesma frase
 Visto na tela depois do conserto acima, não reportado por ninguém: o cartão da marca escrevia
 **"4 contas esperando a rede fechar o dia · 4 dias no prazo da rede"** — são as **mesmas 4 linhas**,
 somadas duas vezes numa frase de nove palavras. E "dias" estava errado de qualquer modo: a janela
@@ -2744,7 +2744,7 @@ Agora "no prazo da rede" conta só o atraso de quem **já dá número** (`leitur
 é "leitura", não "dia". As três contagens do rodapé passaram a ser disjuntas: conta esperando ·
 leitura atrasada · conta cega.
 
-### 22h40 — a mesma conta, duas respostas na mesma tela
+### 20h46 — a mesma conta, duas respostas na mesma tela
 Visto no ar, em 30 dias: a faixa dizia que **o YouTube da Mello está cego** e o cartão da Mello
 dizia que ele **espera a rede fechar o dia**. Causa: o cartão calculava "até que dia esta rede
 fechou" usando só as linhas **daquela marca**, e a única conta de YouTube da Mello nunca deu
@@ -2753,7 +2753,7 @@ O prazo da rede é da **casa**, não da marca. Agora o `fechou` é calculado uma
 marcas do recorte e desce para os cartões. É a mesma lição da faixa somada, de hoje à tarde: duas
 contas do mesmo fato em lugares diferentes divergem calado.
 
-### 23h20 — a casa ganhou a segunda régua, e ela responde "hoje"
+### 20h58 — a casa ganhou a segunda régua, e ela responde "hoje"
 No ar a `public.v_mkt_views_marca_rede_dia` (MKT, migration 20261203_07): 1 linha por marca × rede
 × data, já sem o que o Pulso mediu. **Conferida antes de ligar:** `security_invoker`, lida como
 `authenticated`, **472 linhas em 30 dias**, zero grupo repetido, e bate com a view por peça **nos
@@ -2772,14 +2772,14 @@ Correção de rota no mesmo turno: eu havia escrito a comparação das duas rég
 hoje chumbados na frase** — o mesmo erro das 19h, que envelheceria em um dia e já estaria errado num
 recorte de 7 dias. A comparação agora sai do próprio recorte.
 
-### 23h35 — eu afirmei uma causa que não medi
+### 21h00 — eu afirmei uma causa que não medi
 A frase da régua nova dizia que a diferença entre as duas (31.347 contra 68.879) **"é peça que
 ninguém mede, não número errado"**. Que as duas divergem, eu medi. **Por que** divergem, não: pode
 ser peça fora do medidor, pode ser que o `views` da conta na Meta conte o que não é peça. A frase
 passou a dizer que a diferença **ainda não está explicada**, e que até estar medida nenhuma das duas
 corrige a outra. Fica como pergunta aberta ao MKT.
 
-### 21h05 — a régua das peças só responde o dia aberto, e eu a tinha ligado para a janela
+### 21h10 — a régua das peças só responde o dia aberto, e eu a tinha ligado para a janela
 O MKT mediu e consertou dois defeitos da régua por peça (migration 20261203_08). **Reconferido aqui
 depois do conserto deles:**
 - a soma de 30 dias caiu de **31.347 para 16.781** — o resto era despejo: peça lida com folga de
@@ -2790,7 +2790,7 @@ depois do conserto deles:**
 - dia cuja leitura anterior não é da véspera agora vem **nulo de propósito** (16/11, por exemplo).
 
 Logo **a soma de janela desta régua é incompleta por construção**, e eu a tinha posto na tela às
-23h20 para a janela inteira, com comparação contra a régua da rede. Errado duas vezes. Agora ela
+20h58 para a janela inteira, com comparação contra a régua da rede. Errado duas vezes. Agora ela
 mostra **só o dia de hoje**, sempre, e só aparece se o recorte contém hoje — numa janela do mês
 passado seria um número verdadeiro respondendo outra pergunta.
 A comparação entre as duas réguas **saiu da tela**. E a diferença deixou de ser mistério: o `views`
@@ -2798,7 +2798,7 @@ por conta da Meta é **métrica de conta** (IG `views` total_value, FB `page_med
 story da equipe, entra peça velha, e é uma leitura por dia fechado. Duas perguntas, não duas
 respostas para a mesma. A frase na tela é a que o MKT propôs.
 
-### 21h05 — censo com data no futuro
+### 21h10 — censo com data no futuro
 Também do MKT: a faixa dizia **"6.020 seguidores em 04/12"** às 21h de 03/12. Conferido direto no
 espelho do Pulso (`v_seguidores_pulso_dias`): há linhas com `dia = 2026-12-04` carregando os
 **mesmos valores** de 03/12 — o app do Pulso conta o dia em **UTC**, então a leitura da noite cai no
